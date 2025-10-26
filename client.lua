@@ -407,8 +407,8 @@ RegisterNetEvent('marc_armory:client:cleanweapon', function()
     -- Bloquear inventario y comenzar animación
     LocalPlayer.state:set("inv_busy", true, true)
     
-    -- Iniciar animación de limpieza de armas (nativa de Red Dead)
-    TaskStartScenarioInPlace(ped, joaat('WORLD_HUMAN_CLEANING_WEAPON'), -1, true, false, false, false)
+    -- Iniciar animación de limpieza de armas
+    TaskStartScenarioInPlace(ped, joaat('WORLD_HUMAN_WRITE_NOTEBOOK'), -1, true, false, false, false)
     
     -- Barra de progreso de limpieza
     if lib and lib.progressBar then
@@ -421,7 +421,7 @@ RegisterNetEvent('marc_armory:client:cleanweapon', function()
                 move = true,
                 mouse = true,
             },
-            label = 'Limpiando arma profesionalmente...',
+            label = 'Limpiando arma profesionalmente con trapo...',
         })
     else
         Wait(15000) -- fallback
