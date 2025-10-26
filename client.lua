@@ -339,8 +339,43 @@ RegisterNetEvent('marc_armory:client:repairweapon', function()
     -- Bloquear inventario y comenzar animación
     LocalPlayer.state:set("inv_busy", true, true)
     
-    -- Iniciar animación de inspección/reparación (escribir/revisar notas sobre el arma)
-    TaskStartScenarioInPlace(ped, joaat('WORLD_HUMAN_WRITE_NOTEBOOK'), -1, true, false, false, false)
+    -- Iniciar animación de reparación (se repetirá 6 veces)
+    local function playRepairAnimation()
+        TaskEmote(ped, 0, 2, joaat('KIT_EMOTE_ACTION_LETS_CRAFT_1'), true, true, true, true, true)
+    end
+    
+    -- Reproducir animación 6 veces durante 30 segundos
+    playRepairAnimation() -- Primera vez inmediatamente
+    
+    SetTimeout(5000, function() -- Segunda vez a los 5 segundos
+        if LocalPlayer.state.inv_busy then
+            playRepairAnimation()
+        end
+    end)
+    
+    SetTimeout(10000, function() -- Tercera vez a los 10 segundos
+        if LocalPlayer.state.inv_busy then
+            playRepairAnimation()
+        end
+    end)
+    
+    SetTimeout(15000, function() -- Cuarta vez a los 15 segundos
+        if LocalPlayer.state.inv_busy then
+            playRepairAnimation()
+        end
+    end)
+    
+    SetTimeout(20000, function() -- Quinta vez a los 20 segundos
+        if LocalPlayer.state.inv_busy then
+            playRepairAnimation()
+        end
+    end)
+    
+    SetTimeout(25000, function() -- Sexta vez a los 25 segundos
+        if LocalPlayer.state.inv_busy then
+            playRepairAnimation()
+        end
+    end)
     
     -- Barra de progreso de reparación
     if lib and lib.progressBar then
@@ -407,8 +442,25 @@ RegisterNetEvent('marc_armory:client:cleanweapon', function()
     -- Bloquear inventario y comenzar animación
     LocalPlayer.state:set("inv_busy", true, true)
     
-    -- Iniciar animación de limpieza de armas
-    TaskStartScenarioInPlace(ped, joaat('WORLD_HUMAN_WRITE_NOTEBOOK'), -1, true, false, false, false)
+    -- Iniciar animación de limpieza de armas (se repetirá 3 veces)
+    local function playCleaningAnimation()
+        TaskEmote(ped, 0, 2, joaat('KIT_EMOTE_ACTION_LETS_CRAFT_1'), true, true, true, true, true)
+    end
+    
+    -- Reproducir animación 3 veces durante 15 segundos
+    playCleaningAnimation() -- Primera vez inmediatamente
+    
+    SetTimeout(5000, function() -- Segunda vez a los 5 segundos
+        if LocalPlayer.state.inv_busy then
+            playCleaningAnimation()
+        end
+    end)
+    
+    SetTimeout(10000, function() -- Tercera vez a los 10 segundos
+        if LocalPlayer.state.inv_busy then
+            playCleaningAnimation()
+        end
+    end)
     
     -- Barra de progreso de limpieza
     if lib and lib.progressBar then
