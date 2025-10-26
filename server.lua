@@ -150,7 +150,7 @@ end)
 ------------------------------------------
 -- Kit de Reparacion de Armero
 ------------------------------------------
-RSGCore.Functions.CreateUseableItem('kit_reparacion_armero', function(source, item)
+RSGCore.Functions.CreateUseableItem('armory_repair_kit', function(source, item)
     local src = source
     local Player = RSGCore.Functions.GetPlayer(src)
     
@@ -174,7 +174,7 @@ end)
 ------------------------------------------
 -- Trapo para Armas
 ------------------------------------------
-RSGCore.Functions.CreateUseableItem('trapo_armas', function(source, item)
+RSGCore.Functions.CreateUseableItem('weapon_cleaning_rag', function(source, item)
     local src = source
     local Player = RSGCore.Functions.GetPlayer(src)
     

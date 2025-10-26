@@ -323,7 +323,7 @@ RegisterNetEvent('marc_armory:client:repairweapon', function()
     end
     
     -- Verificar que el jugador tiene el kit
-    local hasItem = RSGCore.Functions.HasItem('kit_reparacion_armero', 1)
+    local hasItem = RSGCore.Functions.HasItem('armory_repair_kit', 1)
     if not hasItem then
         if lib and lib.notify then
             lib.notify({ 
@@ -398,7 +398,7 @@ RegisterNetEvent('marc_armory:client:repairweapon', function()
     ClearPedTasks(ped)
     
     -- Remover el item del inventario y enviar al servidor para reparar
-    TriggerServerEvent('rsg-weapons:server:removeitem', 'kit_reparacion_armero', 1)
+    TriggerServerEvent('rsg-weapons:server:removeitem', 'armory_repair_kit', 1)
     TriggerServerEvent('marc_armory:server:repairFromInventory', heldWeapon)
     
     -- Desbloquear inventario
@@ -426,7 +426,7 @@ RegisterNetEvent('marc_armory:client:cleanweapon', function()
     end
     
     -- Verificar que el jugador tiene el trapo
-    local hasItem = RSGCore.Functions.HasItem('trapo_armas', 1)
+    local hasItem = RSGCore.Functions.HasItem('weapon_cleaning_rag', 1)
     if not hasItem then
         if lib and lib.notify then
             lib.notify({ 
@@ -483,7 +483,7 @@ RegisterNetEvent('marc_armory:client:cleanweapon', function()
     ClearPedTasks(ped)
     
     -- Remover el item del inventario y limpiar el arma
-    TriggerServerEvent('rsg-weapons:server:removeitem', 'trapo_armas', 1)
+    TriggerServerEvent('rsg-weapons:server:removeitem', 'weapon_cleaning_rag', 1)
     
     -- Limpiar el arma usando el nativo CLEAN_WEAPON de Red Dead
     local weaponHash = heldWeapon
