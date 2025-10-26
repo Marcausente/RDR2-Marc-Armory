@@ -29,18 +29,18 @@ Config.Blip = {
 -- Almacenes de la armería
 Config.Storage = {
     {
-        name = 'Almacen Herramientas',
+        name = 'VL Armeria Herramientas',
         coords = vector3(-280.31, 777.50, 119.50),
         radius = 2.5,
-        stashName = 'armory_tools_storage',
+        stashName = 'vl_armory_tools_storage',
         maxWeight = 100000,
         slots = 50,
     },
     {
-        name = 'Almacen Armas',
+        name = 'VL Armeria Armas',
         coords = vector3(-278.50, 777.50, 119.50),
         radius = 2.5,
-        stashName = 'armory_weapons_storage',
+        stashName = 'vl_armory_weapons_storage',
         maxWeight = 150000,
         slots = 50,
     },
