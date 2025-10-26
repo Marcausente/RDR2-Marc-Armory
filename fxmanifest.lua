@@ -23,6 +23,7 @@ dependencies {
     'rsg-core',
     'ox_lib',
     'ox_target',
+    'rsg-inventory',
 }
 
 lua54 'yes'

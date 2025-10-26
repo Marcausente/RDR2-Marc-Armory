@@ -26,6 +26,26 @@ Config.Blip = {
     closedModifier = 'BLIP_MODIFIER_MP_COLOR_27',
 }
 
+-- Almacenes de la armería
+Config.Storage = {
+    {
+        name = 'Almacen Herramientas',
+        coords = vector3(-280.31, 777.50, 119.50),
+        radius = 1.5,
+        stashName = 'armory_tools_storage',
+        maxWeight = 100000,
+        slots = 50,
+    },
+    {
+        name = 'Almacen Armas',
+        coords = vector3(-278.50, 777.50, 119.50),
+        radius = 1.5,
+        stashName = 'armory_weapons_storage',
+        maxWeight = 150000,
+        slots = 50,
+    },
+}
+
 -- Textos utilizados en la UI/notificaciones
 Config.Texts = {
     prompt = 'E - Entrar/Salir de servicio',
@@ -40,4 +60,5 @@ Config.Texts = {
     broadcastDuration = 3000,
     openedType = 'success',
     closedType = 'inform',
+    storage = 'E - Abrir almacén',
 }

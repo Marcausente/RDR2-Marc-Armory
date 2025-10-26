@@ -7,7 +7,9 @@ Sistema completo de gestión de armería para servidores RedM con RSG Framework.
 - ✅ Sistema de entrada/salida de servicio (on/off duty)
 - ✅ Blips dinámicos que cambian de color según estado (abierto/cerrado)
 - ✅ Anuncios globales de apertura/cierre
-- ✅ Integración completa con ox_lib y ox_target
+- ✅ **Dos almacenes**: Herramientas y Armas
+- ✅ Sistema de inventario con rsg-inventory
+- ✅ Integración completa con ox_lib, ox_target y rsg-inventory
 - ✅ Configuración totalmente personalizable
 - ✅ Soporte para múltiples armerías
 
@@ -19,7 +21,12 @@ Sistema completo de gestión de armería para servidores RedM con RSG Framework.
 2. **Menú de Armería**: Presiona `F5` mientras estás de servicio
    - Anunciar apertura
    - Anunciar cierre
-3. **Salir de Servicio**: Vuelve al punto de servicio y presiona `E`
+3. **Almacenes**: Acércate a los almacenes y presiona `E`
+   - 📦 **Almacen Herramientas**: Para guardar herramientas y recursos
+   - 🔫 **Almacen Armas**: Para guardar armas y munición
+4. **Salir de Servicio**: Vuelve al punto de servicio y presiona `E`
+
+**Nota**: Debes estar de servicio para acceder a los almacenes.
 
 ### Comandos
 
@@ -43,9 +50,15 @@ Sistema completo de gestión de armería para servidores RedM con RSG Framework.
 ### Ubicaciones
 
 **Armería Valentine**
-- Coordenadas: `-282.67, 777.69, 119.50`
+- **Punto de Servicio**: `-282.67, 777.69, 119.50`
 - Heading: `189.06`
 - Radio de interacción: `2.0`
+
+**Almacenes**
+- 📦 **Almacen Herramientas**: `-280.31, 777.50, 119.50`
+  - 50 slots, 100kg max
+- 🔫 **Almacen Armas**: `-278.50, 777.50, 119.50`
+  - 50 slots, 150kg max
 
 ### Personalización
 
@@ -60,6 +73,7 @@ Edita `config.lua` para:
 - `rsg-core` - Framework principal
 - `ox_lib` - Sistema de UI y notificaciones
 - `ox_target` - Sistema de interacción
+- `rsg-inventory` - Sistema de inventario para almacenes
 
 ## 🔧 Instalación
 

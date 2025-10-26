@@ -108,3 +108,41 @@ end)
 RSGCore.Functions.CreateCallback('marc_armory:getStates', function(_, cb)
     cb(armoryState)
 end)
+
+-- Evento para abrir almacenes
+RegisterNetEvent('marc_armory:server:openStorage', function(stashName)
+    local src = source
+    local Player = RSGCore.Functions.GetPlayer(src)
+    if not Player then return end
+    if not Player.PlayerData.job or Player.PlayerData.job.name ~= jobName then return end
+    if not Player.PlayerData.job.onduty then
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = (Config.Texts and Config.Texts.needDuty) or 'Debes estar de servicio',
+            type = 'error',
+            duration = 2500,
+        })
+        return
+    end
+
+    -- Buscar la configuración del almacén
+    local storageData = nil
+    for _, storage in pairs(Config.Storage or {}) do
+        if storage.stashName == stashName then
+            storageData = storage
+            break
+        end
+    end
+
+    if not storageData then
+        print(('[marc_armory] Almacén no encontrado: %s'):format(stashName))
+        return
+    end
+
+    -- Abrir el almacén usando rsg-inventory
+    exports['rsg-inventory']:OpenInventory(src, stashName, {
+        maxweight = storageData.maxWeight,
+        slots = storageData.slots,
+        label = storageData.name,
+        coords = storageData.coords
+    })
+end)

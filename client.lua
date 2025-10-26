@@ -129,6 +129,38 @@ CreateThread(function()
     end
 end)
 
+-- Crear zonas de almacenamiento
+local function addStorageZone(index, storage)
+    local label = (Config.Texts and Config.Texts.storage) or 'Abrir almacén'
+    local id = exports.ox_target:addSphereZone({
+        coords = vec3(storage.coords.x, storage.coords.y, storage.coords.z),
+        radius = storage.radius or 1.5,
+        debug = false,
+        options = {
+            {
+                name = ('marc_armory:storage:%s'):format(index),
+                icon = 'fa-solid fa-box',
+                label = label .. ' - ' .. storage.name,
+                distance = (storage.radius or 1.5) + 0.5,
+                onSelect = function()
+                    TriggerServerEvent('marc_armory:server:openStorage', storage.stashName)
+                end,
+                canInteract = function()
+                    return isCorrectJob() and isOnDuty()
+                end,
+            },
+        },
+    })
+    targetZones[#targetZones + 1] = id
+end
+
+CreateThread(function()
+    Wait(500)
+    for i, storage in pairs(Config.Storage or {}) do
+        addStorageZone(i, storage)
+    end
+end)
+
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     
