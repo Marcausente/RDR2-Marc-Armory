@@ -9,6 +9,7 @@ Item profesional de reparación de armas que **SOLO** puede ser usado por jugado
 - Restaura la durabilidad de las armas al 100%
 - Tiempo de reparación: 30 segundos
 - Requiere tener el arma equipada para repararla
+- **Animación**: El armero se agacha e inspecciona/trabaja en el arma durante la reparación
 
 ### 🛡️ Restricciones
 - **Solo para armeros**: Si un jugador sin el trabajo de armero intenta usar el kit, recibirá un mensaje de error y el item NO se consumirá
@@ -20,8 +21,9 @@ Item profesional de reparación de armas que **SOLO** puede ser usado por jugado
 1. El jugador debe tener el trabajo de armero (`vlarmory`)
 2. Equipar el arma que desea reparar
 3. Usar el item "Kit de Reparacion de Armero" desde el inventario
-4. Esperar 30 segundos mientras se completa la reparación
-5. El arma quedará restaurada al 100% de calidad
+4. El personaje se agachará automáticamente y comenzará a inspeccionar/reparar el arma
+5. Esperar 30 segundos mientras se completa la reparación (con animación)
+6. El arma quedará restaurada al 100% de calidad
 
 ## Información del Item
 
@@ -65,6 +67,7 @@ description = 'Kit profesional de reparacion. Solo para armeros'
 | Tiempo de reparación | 30 segundos | 30 segundos |
 | Restauración | 100% | 100% |
 | Consumible | Sí | Sí |
+| Animación | Básica | Agachado inspeccionando |
 
 ## Cómo dar el item en el juego
 

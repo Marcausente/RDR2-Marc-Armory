@@ -336,9 +336,13 @@ RegisterNetEvent('marc_armory:client:repairweapon', function()
         return
     end
     
-    -- Barra de progreso de reparación
-    LocalPlayer.state:set("inv_busy", true, true) -- bloquear inventario
+    -- Bloquear inventario y comenzar animación
+    LocalPlayer.state:set("inv_busy", true, true)
     
+    -- Iniciar animación de inspección/reparación (agachado trabajando)
+    TaskStartScenarioInPlace(ped, joaat('WORLD_HUMAN_CROUCH_INSPECT'), -1, true, false, false, false)
+    
+    -- Barra de progreso de reparación
     if lib and lib.progressBar then
         lib.progressBar({
             duration = 30000, -- 30 segundos
@@ -355,9 +359,13 @@ RegisterNetEvent('marc_armory:client:repairweapon', function()
         Wait(30000) -- fallback
     end
     
+    -- Limpiar animación
+    ClearPedTasks(ped)
+    
     -- Remover el item del inventario y enviar al servidor para reparar
     TriggerServerEvent('rsg-weapons:server:removeitem', 'kit_reparacion_armero', 1)
     TriggerServerEvent('marc_armory:server:repairFromInventory', heldWeapon)
     
-    LocalPlayer.state:set("inv_busy", false, true) -- desbloquear inventario
+    -- Desbloquear inventario
+    LocalPlayer.state:set("inv_busy", false, true)
 end)
