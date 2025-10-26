@@ -339,8 +339,8 @@ RegisterNetEvent('marc_armory:client:repairweapon', function()
     -- Bloquear inventario y comenzar animación
     LocalPlayer.state:set("inv_busy", true, true)
     
-    -- Iniciar animación de inspección/reparación (agachado trabajando)
-    TaskStartScenarioInPlace(ped, joaat('WORLD_HUMAN_CROUCH_INSPECT'), -1, true, false, false, false)
+    -- Iniciar animación de inspección/reparación (escribir/revisar notas sobre el arma)
+    TaskStartScenarioInPlace(ped, joaat('WORLD_HUMAN_WRITE_NOTEBOOK'), -1, true, false, false, false)
     
     -- Barra de progreso de reparación
     if lib and lib.progressBar then
