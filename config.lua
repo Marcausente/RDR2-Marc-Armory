@@ -31,7 +31,7 @@ Config.Storage = {
     {
         name = 'Almacen Herramientas',
         coords = vector3(-280.31, 777.50, 119.50),
-        radius = 1.5,
+        radius = 2.5,
         stashName = 'armory_tools_storage',
         maxWeight = 100000,
         slots = 50,
@@ -39,7 +39,7 @@ Config.Storage = {
     {
         name = 'Almacen Armas',
         coords = vector3(-278.50, 777.50, 119.50),
-        radius = 1.5,
+        radius = 2.5,
         stashName = 'armory_weapons_storage',
         maxWeight = 150000,
         slots = 50,

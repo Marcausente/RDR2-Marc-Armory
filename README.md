@@ -18,7 +18,7 @@ Sistema completo de gestión de armería para servidores RedM con RSG Framework.
 ### Para Empleados
 
 1. **Entrar de Servicio**: Acércate al punto de servicio y presiona `E`
-2. **Menú de Armería**: Presiona `F5` mientras estás de servicio
+2. **Menú de Armería**: Presiona `L` mientras estás de servicio
    - Anunciar apertura
    - Anunciar cierre
 3. **Almacenes**: Acércate a los almacenes y presiona `E`
@@ -26,11 +26,11 @@ Sistema completo de gestión de armería para servidores RedM con RSG Framework.
    - 🔫 **Almacen Armas**: Para guardar armas y munición
 4. **Salir de Servicio**: Vuelve al punto de servicio y presiona `E`
 
-**Nota**: Debes estar de servicio para acceder a los almacenes.
+**Nota**: Debes estar de servicio para acceder a los almacenes y al menú.
 
 ### Comandos
 
-- `/armory_menu` - Abrir menú de armería (alternativa a F5)
+- **F5** - Abrir menú de armería (o `/armory_menu`)
 - `/coords` - Obtener coordenadas actuales (útil para configuración)
 
 ## ⚙️ Configuración
@@ -87,6 +87,8 @@ Edita `config.lua` para:
 - El script crea automáticamente el job `vlarmory` si no existe
 - Los blips se actualizan en tiempo real para todos los jugadores
 - Solo los empleados de servicio pueden usar el menú
+- El menú se abre con F5 (o el comando `/armory_menu`)
+- Usa un sistema de fallback para detectar teclas cuando RegisterKeyMapping no está disponible
 
 ## 🎨 Características Futuras (Sugerencias)
 

@@ -198,17 +198,16 @@ local function nearestIndex()
 end
 
 local function openMenu()
+    -- Verificación silenciosa del job (sin notificaciones de error)
     if not isCorrectJob() then
-        if lib and lib.notify then
-            lib.notify({ title = (Config.Texts and Config.Texts.wrongJob) or 'Trabajo incorrecto', type = 'error', duration = 2500 })
-        end
-        return
+        return false
     end
+    
     if not isOnDuty() then
         if lib and lib.notify then
             lib.notify({ title = (Config.Texts and Config.Texts.needDuty) or 'Debes estar de servicio', type = 'error', duration = 2500 })
         end
-        return
+        return false
     end
 
     local idx = nearestIndex()
@@ -244,20 +243,43 @@ local function openMenu()
     else
         print('[marc_armory] ox_lib no disponible para mostrar el menu')
     end
+    return true
 end
 
+-- Comando para abrir el menú de armería
 RegisterCommand('armory_menu', function()
     openMenu()
 end, false)
 
-RegisterCommand('+armory_menu', function()
-    openMenu()
+-- Comando unificado de F5 que detecta el job
+RegisterCommand('job_menu_toggle', function()
+    local playerData = RSGCore.Functions.GetPlayerData()
+    if playerData and playerData.job then
+        local jobName = playerData.job.name
+        
+        -- Ejecutar el menú correspondiente según el job
+        if jobName == 'vlarmory' then
+            openMenu()
+        elseif jobName == 'bwtabern' then
+            ExecuteCommand('tavern_menu')
+        end
+        -- Puedes añadir más jobs aquí en el futuro
+    end
 end, false)
 
-RegisterCommand('-armory_menu', function() end, false)
-
+-- Map to keyboard L key (hash oficial de RSG-Core)
 if type(RegisterKeyMapping) == 'function' then
-    RegisterKeyMapping('+armory_menu', 'Armería: Menu', 'keyboard', 'F5')
+    RegisterKeyMapping('job_menu_toggle', 'Menú de Trabajo (L)', 'keyboard', 'L')
+else
+    CreateThread(function()
+        local L_KEY = 0x80F28E95 -- L (hash oficial de RSG-Core)
+        while true do
+            Wait(0)
+            if IsControlJustReleased(0, L_KEY) then
+                ExecuteCommand('job_menu_toggle')
+            end
+        end
+    end)
 end
 
 RegisterNetEvent('marc_armory:client:updateState', function(index, isOpen)
