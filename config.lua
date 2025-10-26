@@ -1,23 +1,24 @@
 Config = Config or {}
 
--- Nombre del job de la taberna
-Config.JobName = 'bwtabern'
+-- Nombre del job de la armería
+Config.JobName = 'vlarmory'
 
--- Lista de tabernas configurables
-Config.Taverns = {
+-- Lista de armerías configurables
+Config.Armories = {
     {
-        name = 'Blackwater Saloon',
+        name = 'Armería de Marc',
         enabled = true,
-        blip = vector3(-819.88, -1320.92, 43.68),
-        servicePoint = vector3(-819.88, -1320.92, 43.68),
+        blip = vector3(-281.30, 780.80, 121.15),  -- Ajustado posición del blip
+        servicePoint = vector3(-282.67, 777.69, 119.50),  -- Punto de servicio en la entrada
+        heading = 189.06,
         radius = 2.0,
     },
 }
 
 -- Datos del blip
 Config.Blip = {
-    label = 'Taberna',
-    sprite = 'blip_saloon',
+    label = 'Armería de Marc',
+    sprite = 'blip_shop_gunsmith',
     scale = 1.0,
     openColor = 6,   -- verde
     closedColor = 31,  -- rojo
@@ -28,13 +29,13 @@ Config.Blip = {
 -- Textos utilizados en la UI/notificaciones
 Config.Texts = {
     prompt = 'E - Entrar/Salir de servicio',
-    onDuty = 'Has entrado de servicio',
-    offDuty = 'Has salido de servicio',
-    wrongJob = 'No perteneces a esta taberna',
+    onDuty = 'Has comenzado tu turno en la armería',
+    offDuty = 'Has terminado tu turno',
+    wrongJob = 'No trabajas en esta armería',
     needDuty = 'Debes estar de servicio para usar esto',
-    openOption = 'Anunciar apertura',
-    closeOption = 'Anunciar cierre',
-    openedPattern = '%s ha abierto',
+    openOption = 'Abrir armería',
+    closeOption = 'Cerrar armería',
+    openedPattern = '%s está ahora abierta',
     closedPattern = '%s ha cerrado',
     broadcastDuration = 3000,
     openedType = 'success',

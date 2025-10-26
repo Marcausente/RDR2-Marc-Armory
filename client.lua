@@ -1,6 +1,6 @@
 local RSGCore = exports['rsg-core']:GetCoreObject()
 
-local JOB_NAME = Config.JobName or 'tabernero'
+local JOB_NAME = Config.JobName or 'vlarmory'
 local blips = {}
 local targetZones = {}
 local openState = {}
@@ -31,13 +31,13 @@ local function applyBlipColor(blip, isOpen)
     end
 end
 
-local function createTavernBlip(coords, label, isOpen)
+local function createArmoryBlip(coords, label, isOpen)
     local x, y, z = coords.x, coords.y, coords.z
     local blip
 
     if type(BlipAddForCoords) == 'function' then
         blip = BlipAddForCoords(joaat('BLIP_STYLE_CREATOR_DEFAULT'), x, y, z)
-        local sprite = (Config.Blip and Config.Blip.sprite) or 'blip_saloon'
+        local sprite = (Config.Blip and Config.Blip.sprite) or 'blip_shop_gunsmith'
         if sprite and type(SetBlipSprite) == 'function' then
             pcall(SetBlipSprite, blip, joaat(sprite))
         end
@@ -51,23 +51,32 @@ local function createTavernBlip(coords, label, isOpen)
     else
         -- Fallback para entornos sin natives modernos
         blip = Citizen.InvokeNative(0x554D9D53F696D002, 1664425300, x, y, z)
-        Citizen.InvokeNative(0x74F74D3207ED525C, blip, joaat('blip_saloon'))
+        Citizen.InvokeNative(0x74F74D3207ED525C, blip, joaat('blip_shop_gunsmith'))
         Citizen.InvokeNative(0x662D364ABF16DE2F, blip, 1.0)
     end
 
     return blip
 end
 
+-- Función para buscar el blip existente de la armería de Valentine
+local function findExistingGunsmithBlip(coords, radius)
+    local allBlips = GetBlipCoords()
+    -- Nota: Esta función necesita natives específicos de RedM para buscar blips
+    -- Por ahora, retornamos nil para usar el sistema sin modificar blips existentes
+    return nil
+end
+
 CreateThread(function()
     Wait(500)
-    RSGCore.Functions.TriggerCallback('raid_tabernscript:getStates', function(states)
-        for i, _ in pairs(Config.Taverns or {}) do
+    RSGCore.Functions.TriggerCallback('marc_armory:getStates', function(states)
+        for i, _ in pairs(Config.Armories or {}) do
             openState[i] = states and states[i] or false
         end
-        for i, t in pairs(Config.Taverns or {}) do
+        -- Solo crear blips si están configurados (no nil)
+        for i, t in pairs(Config.Armories or {}) do
             if t.enabled and t.blip then
-                local label = t.name or (Config.Blip and Config.Blip.label) or 'Taberna'
-                blips[i] = createTavernBlip(t.blip, label, openState[i])
+                local label = t.name or (Config.Blip and Config.Blip.label) or 'Armería'
+                blips[i] = createArmoryBlip(t.blip, label, openState[i])
             end
         end
     end)
@@ -95,12 +104,12 @@ local function addTargetZone(index, t)
         debug = false,
         options = {
             {
-                name = ('raid_tabernscript:toggle:%s'):format(index),
+                name = ('marc_armory:toggle:%s'):format(index),
                 icon = 'fa-solid fa-briefcase',
                 label = label,
                 distance = (t.radius or 2.0) + 0.5,
                 onSelect = function()
-                    TriggerServerEvent('raid_tabernscript:server:toggleDuty')
+                    TriggerServerEvent('marc_armory:server:toggleDuty')
                 end,
                 canInteract = function()
                     return isCorrectJob()
@@ -113,7 +122,7 @@ end
 
 CreateThread(function()
     Wait(500)
-    for i, t in pairs(Config.Taverns or {}) do
+    for i, t in pairs(Config.Armories or {}) do
         if t.enabled and t.servicePoint then
             addTargetZone(i, t)
         end
@@ -122,19 +131,29 @@ end)
 
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
+    
+    -- Limpiar zonas de interacción
     for _, id in ipairs(targetZones) do
         pcall(function()
             exports.ox_target:removeZone(id)
         end)
     end
     targetZones = {}
+    
+    -- Limpiar todos los blips creados por este recurso
+    for _, blip in pairs(blips) do
+        if blip and DoesBlipExist(blip) then
+            RemoveBlip(blip)
+        end
+    end
+    blips = {}
 end)
 
 local function nearestIndex()
     local ped = PlayerPedId()
     local c = GetEntityCoords(ped)
     local bestIndex, bestDist
-    for i, t in pairs(Config.Taverns or {}) do
+    for i, t in pairs(Config.Armories or {}) do
         if t.enabled and t.servicePoint then
             local d = #(c - t.servicePoint)
             if not bestDist or d < bestDist then
@@ -161,24 +180,24 @@ local function openMenu()
     end
 
     local idx = nearestIndex()
-    local tavern = Config.Taverns[idx]
-    local title = (tavern and tavern.name) and ( tavern.name) or 'Taberna'
+    local armory = Config.Armories[idx]
+    local title = (armory and armory.name) and ( armory.name) or 'Armería'
     local contextData = {
-        id = 'raid_tabern_menu',
+        id = 'marc_armory_menu',
         title = title,
         options = {
             {
-                title = (Config.Texts and Config.Texts.openOption) or 'Anunciar apertura',
+                title = (Config.Texts and Config.Texts.openOption) or 'Abrir armería',
                 icon = 'fa-solid fa-door-open',
                 onSelect = function()
-                    TriggerServerEvent('raid_tabernscript:server:announceStatus', true)
+                    TriggerServerEvent('marc_armory:server:announceStatus', true)
                 end,
             },
             {
-                title = (Config.Texts and Config.Texts.closeOption) or 'Anunciar cierre',
+                title = (Config.Texts and Config.Texts.closeOption) or 'Cerrar armería',
                 icon = 'fa-solid fa-door-closed',
                 onSelect = function()
-                    TriggerServerEvent('raid_tabernscript:server:announceStatus', false)
+                    TriggerServerEvent('marc_armory:server:announceStatus', false)
                 end,
             },
         },
@@ -186,40 +205,45 @@ local function openMenu()
 
     if lib and lib.registerContext then
         lib.registerContext(contextData)
-        lib.showContext('raid_tabern_menu')
+        lib.showContext('marc_armory_menu')
     elseif exports and exports['ox_lib'] and exports['ox_lib'].registerContext then
         exports['ox_lib']:registerContext(contextData)
-        exports['ox_lib']:showContext('raid_tabern_menu')
+        exports['ox_lib']:showContext('marc_armory_menu')
     else
-        print('[raid_tabernscript] ox_lib no disponible para mostrar el menu')
+        print('[marc_armory] ox_lib no disponible para mostrar el menu')
     end
 end
 
-RegisterCommand('tavern_menu', function()
+RegisterCommand('armory_menu', function()
     openMenu()
 end, false)
 
-RegisterCommand('+tavern_menu', function()
+RegisterCommand('+armory_menu', function()
     openMenu()
 end, false)
 
-RegisterCommand('-tavern_menu', function() end, false)
+RegisterCommand('-armory_menu', function() end, false)
 
 if type(RegisterKeyMapping) == 'function' then
-    RegisterKeyMapping('+tavern_menu', 'Taberna: Menu', 'keyboard', 'F5')
+    RegisterKeyMapping('+armory_menu', 'Armería: Menu', 'keyboard', 'F5')
 end
 
-RegisterNetEvent('raid_tabernscript:client:updateState', function(index, isOpen)
+RegisterNetEvent('marc_armory:client:updateState', function(index, isOpen)
     openState[index] = not not isOpen
-    local t = Config.Taverns[index]
-    if not t or not t.blip then return end
+    local t = Config.Armories[index]
+    
+    -- Solo actualizar blip si existe uno configurado
+    if not t or not t.blip then 
+        -- Si no hay blip configurado, solo actualizamos el estado interno
+        return 
+    end
 
-    local label = t.name or (Config.Blip and Config.Blip.label) or 'Taberna'
+    local label = t.name or (Config.Blip and Config.Blip.label) or 'Armería'
     local current = blips[index]
     if current and type(RemoveBlip) == 'function' then
         RemoveBlip(current)
         blips[index] = nil
     end
 
-    blips[index] = createTavernBlip(t.blip, label, openState[index])
+    blips[index] = createArmoryBlip(t.blip, label, openState[index])
 end)
