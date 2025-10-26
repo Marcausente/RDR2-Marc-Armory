@@ -146,3 +146,74 @@ RegisterNetEvent('marc_armory:server:openStorage', function(stashName)
         coords = storageData.coords
     })
 end)
+
+------------------------------------------
+-- Kit de Reparacion de Armero
+------------------------------------------
+RSGCore.Functions.CreateUseableItem('kit_reparacion_armero', function(source, item)
+    local src = source
+    local Player = RSGCore.Functions.GetPlayer(src)
+    
+    if not Player then return end
+    
+    -- Verificar si el jugador tiene el trabajo de armero
+    if not Player.PlayerData.job or Player.PlayerData.job.name ~= jobName then
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Acceso Denegado',
+            description = 'Solo los armeros pueden usar este kit de reparacion profesional',
+            type = 'error',
+            duration = 3500,
+        })
+        return
+    end
+    
+    -- Si tiene el trabajo, permitir la reparación
+    TriggerClientEvent('marc_armory:client:repairweapon', src)
+end)
+
+------------------------------------------
+-- Reparar arma desde inventario (busca por hash del arma equipada)
+------------------------------------------
+RegisterNetEvent('marc_armory:server:repairFromInventory', function(weaponHash)
+    local src = source
+    local Player = RSGCore.Functions.GetPlayer(src)
+    
+    if not Player then return end
+    
+    -- Buscar el arma en el inventario del jugador que coincida con el hash
+    local svslot = nil
+    local weaponFound = false
+    
+    for _, v in pairs(Player.PlayerData.items) do
+        if v.type == 'weapon' then
+            -- Verificar si el nombre del arma coincide con el hash
+            local itemHash = joaat(v.name)
+            if itemHash == weaponHash then
+                svslot = v.slot
+                weaponFound = true
+                
+                -- Restaurar la calidad del arma al 100%
+                Player.PlayerData.items[svslot].info.quality = 100.0
+                
+                TriggerClientEvent('ox_lib:notify', src, {
+                    title = 'Reparacion Exitosa',
+                    description = 'El arma ha sido reparada completamente',
+                    type = 'success',
+                    duration = 3000,
+                })
+                break
+            end
+        end
+    end
+    
+    if weaponFound and svslot then
+        Player.Functions.SetInventory(Player.PlayerData.items)
+    else
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Error',
+            description = 'No se encontro el arma equipada en tu inventario',
+            type = 'error',
+            duration = 3000,
+        })
+    end
+end)

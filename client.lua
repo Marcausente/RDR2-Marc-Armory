@@ -301,3 +301,63 @@ RegisterNetEvent('marc_armory:client:updateState', function(index, isOpen)
 
     blips[index] = createArmoryBlip(t.blip, label, openState[index])
 end)
+
+------------------------------------------
+-- Reparar arma con Kit de Armero
+------------------------------------------
+RegisterNetEvent('marc_armory:client:repairweapon', function()
+    local ped = PlayerPedId()
+    local heldWeapon = Citizen.InvokeNative(0x8425C5F057012DAB, ped) -- GetPedCurrentHeldWeapon
+    
+    -- Verificar que hay un arma equipada
+    if not heldWeapon or heldWeapon == -1569615261 then
+        if lib and lib.notify then
+            lib.notify({ 
+                title = 'Sin Arma Equipada', 
+                description = 'Debes tener un arma equipada para repararla',
+                type = 'error', 
+                duration = 3500 
+            })
+        end
+        return
+    end
+    
+    -- Verificar que el jugador tiene el kit
+    local hasItem = RSGCore.Functions.HasItem('kit_reparacion_armero', 1)
+    if not hasItem then
+        if lib and lib.notify then
+            lib.notify({ 
+                title = 'Sin Kit', 
+                description = 'No tienes un Kit de Reparacion de Armero',
+                type = 'error', 
+                duration = 3500 
+            })
+        end
+        return
+    end
+    
+    -- Barra de progreso de reparación
+    LocalPlayer.state:set("inv_busy", true, true) -- bloquear inventario
+    
+    if lib and lib.progressBar then
+        lib.progressBar({
+            duration = 30000, -- 30 segundos
+            position = 'bottom',
+            useWhileDead = false,
+            canCancel = false,
+            disable = {
+                move = true,
+                mouse = true,
+            },
+            label = 'Reparando arma profesionalmente...',
+        })
+    else
+        Wait(30000) -- fallback
+    end
+    
+    -- Remover el item del inventario y enviar al servidor para reparar
+    TriggerServerEvent('rsg-weapons:server:removeitem', 'kit_reparacion_armero', 1)
+    TriggerServerEvent('marc_armory:server:repairFromInventory', heldWeapon)
+    
+    LocalPlayer.state:set("inv_busy", false, true) -- desbloquear inventario
+end)
