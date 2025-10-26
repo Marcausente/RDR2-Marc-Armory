@@ -369,3 +369,90 @@ RegisterNetEvent('marc_armory:client:repairweapon', function()
     -- Desbloquear inventario
     LocalPlayer.state:set("inv_busy", false, true)
 end)
+
+------------------------------------------
+-- Limpiar arma con trapo
+------------------------------------------
+RegisterNetEvent('marc_armory:client:cleanweapon', function()
+    local ped = PlayerPedId()
+    local heldWeapon = Citizen.InvokeNative(0x8425C5F057012DAB, ped) -- GetPedCurrentHeldWeapon
+    
+    -- Verificar que hay un arma equipada
+    if not heldWeapon or heldWeapon == -1569615261 then
+        if lib and lib.notify then
+            lib.notify({ 
+                title = 'Sin Arma Equipada', 
+                description = 'Debes tener un arma equipada para limpiarla',
+                type = 'error', 
+                duration = 3500 
+            })
+        end
+        return
+    end
+    
+    -- Verificar que el jugador tiene el trapo
+    local hasItem = RSGCore.Functions.HasItem('trapo_armas', 1)
+    if not hasItem then
+        if lib and lib.notify then
+            lib.notify({ 
+                title = 'Sin Trapo', 
+                description = 'No tienes un Trapo para Armas',
+                type = 'error', 
+                duration = 3500 
+            })
+        end
+        return
+    end
+    
+    -- Bloquear inventario y comenzar animación
+    LocalPlayer.state:set("inv_busy", true, true)
+    
+    -- Iniciar animación de limpieza de armas (nativa de Red Dead)
+    TaskStartScenarioInPlace(ped, joaat('WORLD_HUMAN_CLEANING_WEAPON'), -1, true, false, false, false)
+    
+    -- Barra de progreso de limpieza
+    if lib and lib.progressBar then
+        lib.progressBar({
+            duration = 15000, -- 15 segundos
+            position = 'bottom',
+            useWhileDead = false,
+            canCancel = false,
+            disable = {
+                move = true,
+                mouse = true,
+            },
+            label = 'Limpiando arma profesionalmente...',
+        })
+    else
+        Wait(15000) -- fallback
+    end
+    
+    -- Limpiar animación
+    ClearPedTasks(ped)
+    
+    -- Remover el item del inventario y limpiar el arma
+    TriggerServerEvent('rsg-weapons:server:removeitem', 'trapo_armas', 1)
+    
+    -- Limpiar el arma usando el nativo CLEAN_WEAPON de Red Dead
+    local weaponHash = heldWeapon
+    if weaponHash and weaponHash ~= -1569615261 then
+        -- Usar el nativo CLEAN_WEAPON (0x74C180030FDE4B69)
+        -- Parámetros: ped, weaponHash, p2, p3
+        Citizen.InvokeNative(0x74C180030FDE4B69, ped, weaponHash, 0, 0)
+        
+        -- Usar el sistema de rsg-weapons para limpiar en el inventario
+        TriggerServerEvent('marc_armory:server:cleanFromInventory', weaponHash)
+        
+        if lib and lib.notify then
+            lib.notify({
+                title = 'Limpieza Exitosa',
+                description = 'El arma ha sido limpiada completamente usando técnicas profesionales',
+                type = 'success',
+                duration = 3000,
+            })
+        end
+    end
+    
+    -- Desbloquear inventario
+    LocalPlayer.state:set("inv_busy", false, true)
+end)
