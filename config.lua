@@ -7,17 +7,27 @@ Config.JobName = 'vlarmory'
 Config.Armories = {
     {
         name = 'Armería de Marc',
+        jobName = 'vlarmory',
         enabled = true,
         blip = vector3(-281.30, 780.80, 121.15),  -- Ajustado posición del blip
         servicePoint = vector3(-282.67, 777.69, 119.50),  -- Punto de servicio en la entrada
         heading = 189.06,
         radius = 2.0,
     },
+    {
+        name = 'Armeria de Pepe',
+        jobName = 'rharmory',
+        enabled = true,
+        blip = vector3(1322.93, -1321.54, 77.89),  -- Blip en Rhodes
+        servicePoint = vector3(1322.93, -1321.54, 77.89),  -- Punto de servicio en Rhodes
+        heading = 0.0,
+        radius = 2.0,
+    },
 }
 
 -- Datos del blip
 Config.Blip = {
-    label = 'Armería de Marc',
+    label = 'Armería',
     sprite = 'blip_shop_gunsmith',
     scale = 1.0,
     openColor = 6,   -- verde
