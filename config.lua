@@ -19,7 +19,7 @@ Config.Armories = {
         jobName = 'rharmory',
         enabled = true,
         blip = vector3(1322.93, -1321.54, 77.89),  -- Blip en Rhodes
-        servicePoint = vector3(1322.93, -1321.54, 77.89),  -- Punto de servicio en Rhodes
+        servicePoint = vector3(1330.0, -1320.50, 77.89),  -- Punto de servicio en Rhodes
         heading = 0.0,
         radius = 2.0,
     },
@@ -38,6 +38,7 @@ Config.Blip = {
 
 -- Almacenes de la armería
 Config.Storage = {
+    -- Almacenes de Valentine (Armería de Marc)
     {
         name = 'VL Armeria Herramientas',
         coords = vector3(-280.31, 777.50, 119.50),
@@ -51,6 +52,23 @@ Config.Storage = {
         coords = vector3(-278.50, 777.50, 119.50),
         radius = 2.5,
         stashName = 'vl_armory_weapons_storage',
+        maxWeight = 150000,
+        slots = 50,
+    },
+    -- Almacenes de Rhodes (Armería de Pepe)
+    {
+        name = 'Rhodes Almacen Herramientas',
+        coords = vector3(1328.80, -1324.80, 77.89),
+        radius = 2.5,
+        stashName = 'rh_armory_tools_storage',
+        maxWeight = 100000,
+        slots = 50,
+    },
+    {
+        name = 'Rhodes Almacen Armas',
+        coords = vector3(1320.30, -1326.01, 77.88),
+        radius = 2.5,
+        stashName = 'rh_armory_weapons_storage',
         maxWeight = 150000,
         slots = 50,
     },

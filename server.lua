@@ -29,6 +29,33 @@ end
 
 AddEventHandler('onResourceStart', function(res)
     if res ~= GetCurrentResourceName() then return end
+    
+    -- Crear jobs para cada armería
+    for _, armory in pairs(Config.Armories or {}) do
+        if armory.enabled and armory.jobName then
+            if not RSGCore.Shared.Jobs[armory.jobName] then
+                local added, msg = exports['rsg-core']:AddJob(armory.jobName, {
+                    name = armory.jobName,
+                    label = armory.name,
+                    type = 'armory',
+                    defaultDuty = false,
+                    offDutyPay = false,
+                    grades = {
+                        ['0'] = { name = 'Aprendiz', payment = 5 },
+                        ['1'] = { name = 'Armero', payment = 10 },
+                        ['2'] = { name = 'Encargado', isboss = true, payment = 20 },
+                    },
+                })
+
+                if added then
+                    print(('[%s] Job "%s" añadido al core'):format(GetCurrentResourceName(), armory.jobName))
+                else
+                    print(('[%s] No se pudo añadir job "%s": %s'):format(GetCurrentResourceName(), armory.jobName, msg or 'error'))
+                end
+            end
+        end
+    end
+    
     initArmoryState()
     print(('[%s] Recurso iniciado correctamente'):format(GetCurrentResourceName()))
 end)
@@ -39,9 +66,28 @@ RegisterNetEvent('marc_armory:server:toggleDuty', function()
     local src = source
     local Player = RSGCore.Functions.GetPlayer(src)
     if not Player then return end
-    if not Player.PlayerData.job or Player.PlayerData.job.name ~= jobName then
+    
+    -- Obtener la armería más cercana
+    local ped = GetPlayerPed(src)
+    local coords = GetEntityCoords(ped)
+    local nearestIndex = getNearestIndex(coords)
+    local nearestArmory = Config.Armories[nearestIndex]
+    
+    if not nearestArmory then
         TriggerClientEvent('ox_lib:notify', src, {
-            title = (Config.Texts and Config.Texts.wrongJob) or 'Trabajo incorrecto',
+            title = 'Error',
+            description = 'No se encontró una armería cercana',
+            type = 'error',
+            duration = 3000,
+        })
+        return
+    end
+    
+    -- Verificar que el jugador tiene el job correcto para esta armería
+    if not Player.PlayerData.job or Player.PlayerData.job.name ~= nearestArmory.jobName then
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Trabajo Incorrecto',
+            description = 'No perteneces a ' .. nearestArmory.name,
             type = 'error',
             duration = 3000,
         })
@@ -72,7 +118,18 @@ RegisterNetEvent('marc_armory:server:announceStatus', function(isOpen)
     local src = source
     local Player = RSGCore.Functions.GetPlayer(src)
     if not Player then return end
-    if not Player.PlayerData.job or Player.PlayerData.job.name ~= jobName then return end
+    
+    -- Obtener la armería más cercana
+    local ped = GetPlayerPed(src)
+    local coords = GetEntityCoords(ped)
+    local idx = getNearestIndex(coords)
+    local nearestArmory = Config.Armories[idx]
+    
+    if not nearestArmory then return end
+    
+    -- Verificar que el jugador tiene el job correcto para esta armería
+    if not Player.PlayerData.job or Player.PlayerData.job.name ~= nearestArmory.jobName then return end
+    
     if not Player.PlayerData.job.onduty then
         TriggerClientEvent('ox_lib:notify', src, {
             title = (Config.Texts and Config.Texts.needDuty) or 'Debes estar de servicio',
@@ -82,9 +139,6 @@ RegisterNetEvent('marc_armory:server:announceStatus', function(isOpen)
         return
     end
 
-    local ped = GetPlayerPed(src)
-    local coords = GetEntityCoords(ped)
-    local idx = getNearestIndex(coords)
     armoryState[idx] = not not isOpen
 
     local armory = Config.Armories[idx]
@@ -114,7 +168,18 @@ RegisterNetEvent('marc_armory:server:openStorage', function(stashName)
     local src = source
     local Player = RSGCore.Functions.GetPlayer(src)
     if not Player then return end
-    if not Player.PlayerData.job or Player.PlayerData.job.name ~= jobName then return end
+    
+    -- Verificar que el jugador tiene algún job de armería
+    local hasArmoryJob = false
+    for _, armory in pairs(Config.Armories or {}) do
+        if Player.PlayerData.job and Player.PlayerData.job.name == armory.jobName then
+            hasArmoryJob = true
+            break
+        end
+    end
+    
+    if not hasArmoryJob then return end
+    
     if not Player.PlayerData.job.onduty then
         TriggerClientEvent('ox_lib:notify', src, {
             title = (Config.Texts and Config.Texts.needDuty) or 'Debes estar de servicio',

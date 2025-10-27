@@ -10,9 +10,39 @@ local function isCorrectJob()
     return data and data.job and data.job.name == JOB_NAME
 end
 
+local function isAnyArmoryJob()
+    local data = RSGCore.Functions.GetPlayerData()
+    if not data or not data.job then return false end
+    
+    for _, armory in pairs(Config.Armories or {}) do
+        if data.job.name == armory.jobName then
+            return true
+        end
+    end
+    return false
+end
+
+local function isCorrectJobForArmory(armoryIndex)
+    local data = RSGCore.Functions.GetPlayerData()
+    if not data or not data.job then return false end
+    
+    local armory = Config.Armories[armoryIndex]
+    if not armory then return false end
+    
+    return data.job.name == armory.jobName
+end
+
 local function isOnDuty()
     local data = RSGCore.Functions.GetPlayerData()
-    return data and data.job and data.job.name == JOB_NAME and data.job.onduty == true
+    if not data or not data.job then return false end
+    
+    -- Verificar si tiene algún job de armería y está de servicio
+    for _, armory in pairs(Config.Armories or {}) do
+        if data.job.name == armory.jobName and data.job.onduty then
+            return true
+        end
+    end
+    return false
 end
 
 local function applyBlipColor(blip, isOpen)
@@ -112,7 +142,7 @@ local function addTargetZone(index, t)
                     TriggerServerEvent('marc_armory:server:toggleDuty')
                 end,
                 canInteract = function()
-                    return isCorrectJob()
+                    return isCorrectJobForArmory(index)
                 end,
             },
         },
@@ -146,7 +176,7 @@ local function addStorageZone(index, storage)
                     TriggerServerEvent('marc_armory:server:openStorage', storage.stashName)
                 end,
                 canInteract = function()
-                    return isCorrectJob() and isOnDuty()
+                    return isAnyArmoryJob() and isOnDuty()
                 end,
             },
         },
@@ -199,7 +229,7 @@ end
 
 local function openMenu()
     -- Verificación silenciosa del job (sin notificaciones de error)
-    if not isCorrectJob() then
+    if not isAnyArmoryJob() then
         return false
     end
     
@@ -212,6 +242,19 @@ local function openMenu()
 
     local idx = nearestIndex()
     local armory = Config.Armories[idx]
+    
+    -- Verificar que el jugador tiene el job correcto para esta armería específica
+    if not isCorrectJobForArmory(idx) then
+        if lib and lib.notify then
+            lib.notify({ 
+                title = 'Trabajo Incorrecto', 
+                description = 'No perteneces a ' .. (armory and armory.name or 'esta armería'),
+                type = 'error', 
+                duration = 3000 
+            })
+        end
+        return false
+    end
     local title = (armory and armory.name) and ( armory.name) or 'Armería'
     local contextData = {
         id = 'marc_armory_menu',
@@ -257,8 +300,17 @@ RegisterCommand('job_menu_toggle', function()
     if playerData and playerData.job then
         local jobName = playerData.job.name
         
+        -- Verificar si es un job de armería
+        local isArmoryJob = false
+        for _, armory in pairs(Config.Armories or {}) do
+            if jobName == armory.jobName then
+                isArmoryJob = true
+                break
+            end
+        end
+        
         -- Ejecutar el menú correspondiente según el job
-        if jobName == 'vlarmory' then
+        if isArmoryJob then
             openMenu()
         elseif jobName == 'bwtabern' then
             ExecuteCommand('tavern_menu')
