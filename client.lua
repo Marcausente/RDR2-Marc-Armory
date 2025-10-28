@@ -314,6 +314,8 @@ RegisterCommand('job_menu_toggle', function()
             openMenu()
         elseif jobName == 'bwtabern' then
             ExecuteCommand('tavern_menu')
+        elseif jobName == 'vlstore' or jobName == 'rhstore' then
+            ExecuteCommand('generalstore_menu')
         end
         -- Puedes añadir más jobs aquí en el futuro
     end
