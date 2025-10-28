@@ -221,8 +221,16 @@ RSGCore.Functions.CreateUseableItem('armory_repair_kit', function(source, item)
     
     if not Player then return end
     
-    -- Verificar si el jugador tiene el trabajo de armero
-    if not Player.PlayerData.job or Player.PlayerData.job.name ~= jobName then
+    -- Verificar si el jugador tiene algún trabajo de armería
+    local hasArmoryJob = false
+    for _, armory in pairs(Config.Armories or {}) do
+        if Player.PlayerData.job and Player.PlayerData.job.name == armory.jobName then
+            hasArmoryJob = true
+            break
+        end
+    end
+    
+    if not hasArmoryJob then
         TriggerClientEvent('ox_lib:notify', src, {
             title = 'Acceso Denegado',
             description = 'Solo los armeros pueden usar este kit de reparacion profesional',
@@ -245,8 +253,16 @@ RSGCore.Functions.CreateUseableItem('weapon_cleaning_rag', function(source, item
     
     if not Player then return end
     
-    -- Verificar si el jugador tiene el trabajo de armero
-    if not Player.PlayerData.job or Player.PlayerData.job.name ~= jobName then
+    -- Verificar si el jugador tiene algún trabajo de armería
+    local hasArmoryJob = false
+    for _, armory in pairs(Config.Armories or {}) do
+        if Player.PlayerData.job and Player.PlayerData.job.name == armory.jobName then
+            hasArmoryJob = true
+            break
+        end
+    end
+    
+    if not hasArmoryJob then
         TriggerClientEvent('ox_lib:notify', src, {
             title = 'Acceso Denegado',
             description = 'Solo los armeros pueden usar este trapo profesional para limpiar armas',
