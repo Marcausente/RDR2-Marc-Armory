@@ -567,12 +567,15 @@ end)
 -- BOSSMENU - Sistema de gestión de armería
 ------------------------------------------
 
--- Verificar si es encargado (rango 2)
-local function isArmoryBoss()
+-- Verificar si es encargado (rango 2) de un job específico
+local function isArmoryBoss(jobName)
     local data = RSGCore.Functions.GetPlayerData()
     if not data or not data.job then return false end
     
-    local jobName = Config.JobName or 'vlarmory'
+    if not jobName then
+        jobName = Config.JobName or 'vlarmory'
+    end
+    
     return data.job.name == jobName and data.job.grade.level == 2 and data.job.isboss
 end
 
@@ -588,46 +591,68 @@ local function comma_value(amount)
     return formatted
 end
 
--- Crear zona de interacción para el bossmenu
+-- Coordenadas de bossmenu para cada armería
+local bossMenuZones = {
+    ['vlarmory'] = vector3(-280.24, 779.75, 119.87),
+    ['rharmory'] = vector3(1323.39, -1322.61, 78.14),
+}
+
+-- Crear zonas de interacción para el bossmenu de cada armería
 CreateThread(function()
     Wait(500)
-    local bossCoords = vector3(-280.24, 779.75, 119.87)
     
-    exports.ox_target:addSphereZone({
-        coords = vec3(bossCoords.x, bossCoords.y, bossCoords.z),
-        radius = 2.0,
-        debug = false,
-        options = {
-            {
-                name = 'marc_armory:bossmenu',
-                icon = 'fa-solid fa-briefcase',
-                label = 'Abrir Menú de Encargado',
-                distance = 2.5,
-                onSelect = function()
-                    if isArmoryBoss() then
-                        TriggerEvent('marc_armory:client:OpenBossMenu')
-                    else
-                        if lib and lib.notify then
-                            lib.notify({
-                                title = 'Acceso Denegado',
-                                description = 'Solo los encargados pueden acceder a este menú',
-                                type = 'error',
-                                duration = 3000,
-                            })
-                        end
-                    end
-                end,
-                canInteract = function()
-                    return isArmoryBoss()
-                end,
-            },
-        },
-    })
+    for i, armory in pairs(Config.Armories or {}) do
+        if armory.enabled and armory.jobName and bossMenuZones[armory.jobName] then
+            local bossCoords = bossMenuZones[armory.jobName]
+            local jobName = armory.jobName
+            
+            exports.ox_target:addSphereZone({
+                coords = vec3(bossCoords.x, bossCoords.y, bossCoords.z),
+                radius = 2.0,
+                debug = false,
+                options = {
+                    {
+                        name = 'marc_armory:bossmenu:' .. jobName,
+                        icon = 'fa-solid fa-briefcase',
+                        label = 'Abrir Menú de Encargado',
+                        distance = 2.5,
+                        onSelect = function()
+                            if isArmoryBoss(jobName) then
+                                TriggerEvent('marc_armory:client:OpenBossMenu', jobName)
+                            else
+                                if lib and lib.notify then
+                                    lib.notify({
+                                        title = 'Acceso Denegado',
+                                        description = 'Solo los encargados pueden acceder a este menú',
+                                        type = 'error',
+                                        duration = 3000,
+                                    })
+                                end
+                            end
+                        end,
+                        canInteract = function()
+                            return isArmoryBoss(jobName)
+                        end,
+                    },
+                },
+            })
+        end
+    end
 end)
 
 -- Menú principal del bossmenu
-RegisterNetEvent('marc_armory:client:OpenBossMenu', function()
-    if not isArmoryBoss() then
+RegisterNetEvent('marc_armory:client:OpenBossMenu', function(jobName)
+    -- Si no se pasa jobName, intentar obtenerlo del job actual del jugador
+    if not jobName then
+        local data = RSGCore.Functions.GetPlayerData()
+        if data and data.job then
+            jobName = data.job.name
+        else
+            jobName = Config.JobName or 'vlarmory'
+        end
+    end
+    
+    if not isArmoryBoss(jobName) then
         if lib and lib.notify then
             lib.notify({
                 title = 'Acceso Denegado',
@@ -639,49 +664,61 @@ RegisterNetEvent('marc_armory:client:OpenBossMenu', function()
         return
     end
     
-    local jobName = Config.JobName or 'vlarmory'
-    
     RSGCore.Functions.TriggerCallback('marc_armory:server:GetAccount', function(businessMoney)
         lib.registerContext({
-            id = 'armory_boss_mainmenu',
-            title = 'Menú de Encargado - Armería',
+            id = 'armory_boss_mainmenu_' .. jobName,
+            title = 'Menú de Encargado',
             options = {
                 {
-                    title = '💰 Dinero del Negocio',
+                    title = 'Dinero del Negocio',
                     description = 'Dinero disponible: $' .. comma_value(businessMoney),
                     icon = 'fa-solid fa-sack-dollar',
                     disabled = true,
                 },
                 {
-                    title = '💵 Sacar Dinero',
+                    title = 'Sacar Dinero',
                     description = 'Retirar dinero de la caja del negocio',
                     icon = 'fa-solid fa-money-bill-transfer',
                     event = 'marc_armory:client:WithdrawMoney',
-                    args = businessMoney,
+                    args = { money = businessMoney, jobName = jobName },
                     arrow = true,
                 },
                 {
-                    title = '👥 Lista de Empleados',
+                    title = 'Lista de Empleados',
                     description = 'Ver y gestionar empleados',
                     icon = 'fa-solid fa-list',
                     event = 'marc_armory:client:EmployeeList',
+                    args = jobName,
                     arrow = true,
                 },
                 {
-                    title = '➕ Contratar Empleado',
+                    title = 'Contratar Empleado',
                     description = 'Contratar un jugador cercano',
                     icon = 'fa-solid fa-user-plus',
                     event = 'marc_armory:client:HireMenu',
+                    args = jobName,
                     arrow = true,
                 },
             }
         })
-        lib.showContext('armory_boss_mainmenu')
+        lib.showContext('armory_boss_mainmenu_' .. jobName)
     end, jobName)
 end)
 
 -- Sacar dinero
-RegisterNetEvent('marc_armory:client:WithdrawMoney', function(money)
+RegisterNetEvent('marc_armory:client:WithdrawMoney', function(data)
+    local money = type(data) == 'table' and data.money or data
+    local jobName = type(data) == 'table' and data.jobName or nil
+    
+    if not jobName then
+        local playerData = RSGCore.Functions.GetPlayerData()
+        if playerData and playerData.job then
+            jobName = playerData.job.name
+        else
+            jobName = Config.JobName or 'vlarmory'
+        end
+    end
+    
     local input = lib.inputDialog('Sacar Dinero - Disponible: $' .. comma_value(money), {
         {
             label = 'Cantidad',
@@ -697,7 +734,7 @@ RegisterNetEvent('marc_armory:client:WithdrawMoney', function(money)
     
     local amount = tonumber(input[1])
     if amount and amount > 0 and amount <= money then
-        TriggerServerEvent('marc_armory:server:withdrawMoney', amount)
+        TriggerServerEvent('marc_armory:server:withdrawMoney', amount, jobName)
     else
         if lib and lib.notify then
             lib.notify({
@@ -711,55 +748,160 @@ RegisterNetEvent('marc_armory:client:WithdrawMoney', function(money)
 end)
 
 -- Lista de empleados
-RegisterNetEvent('marc_armory:client:EmployeeList', function()
-    local jobName = Config.JobName or 'vlarmory'
+RegisterNetEvent('marc_armory:client:EmployeeList', function(jobName)
+    if not jobName then
+        local playerData = RSGCore.Functions.GetPlayerData()
+        if playerData and playerData.job then
+            jobName = playerData.job.name
+        else
+            jobName = Config.JobName or 'vlarmory'
+        end
+    end
     
+    -- Crear menú inmediatamente con el propio jugador para evitar cierre
+    local baseOptions = {}
+    local playerData = RSGCore.Functions.GetPlayerData()
+    if playerData and playerData.job and playerData.job.name == jobName then
+        local gradeName = (playerData.job.grade and playerData.job.grade.name) or 'Sin rango'
+        local gradeLevel = (playerData.job.grade and playerData.job.grade.level) or 0
+        local selfEntry = {
+            empSource = playerData.citizenid,
+            grade = { name = gradeName, level = gradeLevel },
+            isboss = playerData.job.isboss,
+            name = (playerData.job.onduty and '🟢 ' or '❌ ') .. playerData.charinfo.firstname .. ' ' .. playerData.charinfo.lastname
+        }
+        baseOptions[#baseOptions + 1] = {
+            title = selfEntry.name,
+            description = selfEntry.grade.name .. ' (Rango: ' .. selfEntry.grade.level .. ')',
+            icon = 'fa-solid fa-circle-user',
+            onSelect = function()
+                TriggerEvent('marc_armory:client:ManageEmployee', { player = selfEntry, work = { name = jobName } })
+            end,
+            arrow = true,
+        }
+    end
+    if #baseOptions == 0 then
+        baseOptions[#baseOptions + 1] = { title = 'Cargando empleados...', disabled = true }
+    end
+
+        lib.registerContext({
+            id = 'armory_employeelist_menu_' .. jobName,
+            title = 'Lista de Empleados',
+            menu = 'armory_boss_mainmenu_' .. jobName,
+            position = 'top-right',
+            options = baseOptions
+        })
+    lib.showContext('armory_employeelist_menu_' .. jobName)
+
+    -- Cargar desde servidor y refrescar menú al llegar los datos
     RSGCore.Functions.TriggerCallback('marc_armory:server:GetEmployees', function(result)
         local options = {}
+        if type(result) ~= 'table' then result = {} end
+        local already = {}
+        -- evitar duplicar self
+        if playerData then already[playerData.citizenid] = true end
         for _, v in pairs(result) do
+            local gradeName = (v.grade and v.grade.name) or 'Sin rango'
+            local gradeLevel = (v.grade and v.grade.level) or 0
+            already[v.empSource] = true
             options[#options + 1] = {
                 title = v.name,
-                description = v.grade.name .. ' (Rango: ' .. v.grade.level .. ')',
+                description = gradeName .. ' (Rango: ' .. gradeLevel .. ')',
                 icon = 'fa-solid fa-circle-user',
-                event = 'marc_armory:client:ManageEmployee',
-                args = { player = v, work = { name = jobName } },
+                onSelect = function()
+                    TriggerEvent('marc_armory:client:ManageEmployee', { player = v, work = { name = jobName } })
+                end,
                 arrow = true,
             }
         end
-        
-        if #options == 0 then
+
+        -- reañadir self si por alguna razón no está
+        if playerData and not already[playerData.citizenid] and playerData.job and playerData.job.name == jobName then
+            local gradeName = (playerData.job.grade and playerData.job.grade.name) or 'Sin rango'
+            local gradeLevel = (playerData.job.grade and playerData.job.grade.level) or 0
+            local selfEntry = {
+                empSource = playerData.citizenid,
+                grade = { name = gradeName, level = gradeLevel },
+                isboss = playerData.job.isboss,
+                name = (playerData.job.onduty and '🟢 ' or '❌ ') .. playerData.charinfo.firstname .. ' ' .. playerData.charinfo.lastname
+            }
             options[#options + 1] = {
-                title = 'Sin empleados',
-                description = 'No hay empleados registrados',
-                disabled = true,
+                title = selfEntry.name,
+                description = selfEntry.grade.name .. ' (Rango: ' .. selfEntry.grade.level .. ')',
+                icon = 'fa-solid fa-circle-user',
+                onSelect = function()
+                    TriggerEvent('marc_armory:client:ManageEmployee', { player = selfEntry, work = { name = jobName } })
+                end,
+                arrow = true,
             }
         end
-        
+
+        if #options == 0 then
+            options[#options + 1] = { title = 'Sin empleados', description = 'No hay empleados registrados', disabled = true }
+        end
+
         lib.registerContext({
-            id = 'armory_employeelist_menu',
+            id = 'armory_employeelist_menu_' .. jobName,
             title = 'Lista de Empleados',
-            menu = 'armory_boss_mainmenu',
-            onBack = function() end,
+            menu = 'armory_boss_mainmenu_' .. jobName,
             position = 'top-right',
             options = options
         })
-        lib.showContext('armory_employeelist_menu')
+        lib.showContext('armory_employeelist_menu_' .. jobName)
     end, jobName)
 end)
 
 -- Gestionar empleado
 RegisterNetEvent('marc_armory:client:ManageEmployee', function(data)
-    local jobName = Config.JobName or 'vlarmory'
-    local jobGrades = RSGCore.Shared.Jobs[jobName].grades
+    print('[DEBUG] ManageEmployee called with data:', json.encode(data or {}))
+    
+    local jobName = (data and data.work and data.work.name) or Config.JobName or 'vlarmory'
+    print('[DEBUG] Using jobName:', jobName)
+    
+    -- Verificar si el job existe en RSGCore.Shared.Jobs
+    local jobGrades = nil
+    if RSGCore.Shared.Jobs[jobName] and RSGCore.Shared.Jobs[jobName].grades then
+        jobGrades = RSGCore.Shared.Jobs[jobName].grades
+        print('[DEBUG] Using grades from RSGCore.Shared.Jobs for job:', jobName)
+    else
+        print('[WARNING] Job not found in RSGCore.Shared.Jobs:', jobName)
+        print('[DEBUG] Available jobs:', json.encode(RSGCore.Shared.Jobs or {}))
+        
+        -- Fallback: usar grades por defecto para armerías
+        jobGrades = {
+            ['0'] = { name = 'Aprendiz', payment = 5 },
+            ['1'] = { name = 'Armero', payment = 10 },
+            ['2'] = { name = 'Encargado', isboss = true, payment = 20 },
+        }
+        print('[DEBUG] Using fallback grades for job:', jobName)
+    end
+    
+    if not jobGrades then
+        print('[ERROR] No job grades available for job:', jobName)
+        return
+    end
+    
     local options = {}
     
+    -- Crear una tabla temporal para ordenar los grades
+    local sortedGrades = {}
     for k, v in pairs(jobGrades) do
+        table.insert(sortedGrades, { key = k, value = v, level = tonumber(k) })
+    end
+    
+    -- Ordenar por nivel de rango (mayor a menor)
+    table.sort(sortedGrades, function(a, b)
+        return a.level > b.level
+    end)
+    
+    -- Crear las opciones en orden
+    for _, grade in ipairs(sortedGrades) do
         options[#options + 1] = {
-            title = 'Cambiar a ' .. v.name,
-            description = 'Rango: ' .. k,
+            title = 'Cambiar a ' .. grade.value.name,
+            description = 'Rango: ' .. grade.key,
             icon = 'fa-solid fa-file-pen',
             serverEvent = 'marc_armory:server:GradeUpdate',
-            args = { cid = data.player.empSource, grade = tonumber(k), gradename = v.name }
+            args = { cid = data.player.empSource, grade = grade.level, gradename = grade.value.name, jobName = jobName }
         }
     end
     
@@ -767,23 +909,34 @@ RegisterNetEvent('marc_armory:client:ManageEmployee', function(data)
         title = 'Despedir Empleado',
         icon = 'fa-solid fa-user-large-slash',
         serverEvent = 'marc_armory:server:FireEmployee',
-        args = data.player.empSource,
+        args = { cid = data.player.empSource, jobName = jobName },
         iconColor = 'red'
     }
     
+    print('[DEBUG] Created', #options, 'options for employee management')
+    
     lib.registerContext({
-        id = 'armory_manageemployee_menu',
+        id = 'armory_manageemployee_menu_' .. jobName,
         title = 'Gestionar Empleado',
-        menu = 'armory_employeelist_menu',
+        menu = 'armory_employeelist_menu_' .. jobName,
         onBack = function() end,
         position = 'top-right',
         options = options
     })
-    lib.showContext('armory_manageemployee_menu')
+    lib.showContext('armory_manageemployee_menu_' .. jobName)
 end)
 
 -- Menú de contratación
-RegisterNetEvent('marc_armory:client:HireMenu', function()
+RegisterNetEvent('marc_armory:client:HireMenu', function(jobName)
+    if not jobName then
+        local playerData = RSGCore.Functions.GetPlayerData()
+        if playerData and playerData.job then
+            jobName = playerData.job.name
+        else
+            jobName = Config.JobName or 'vlarmory'
+        end
+    end
+    
     RSGCore.Functions.TriggerCallback('marc_armory:getplayers', function(players)
         local options = {}
         for _, v in pairs(players) do
@@ -793,7 +946,7 @@ RegisterNetEvent('marc_armory:client:HireMenu', function()
                     description = 'ID: ' .. v.sourceplayer .. ' - CitizenID: ' .. v.citizenid,
                     icon = 'fa-solid fa-user-check',
                     serverEvent = 'marc_armory:server:HireEmployee',
-                    args = v.sourceplayer,
+                    args = { player = v.sourceplayer, jobName = jobName },
                     arrow = true
                 }
             end
@@ -808,13 +961,13 @@ RegisterNetEvent('marc_armory:client:HireMenu', function()
         end
         
         lib.registerContext({
-            id = 'armory_hireemployees_menu',
+            id = 'armory_hireemployees_menu_' .. jobName,
             title = 'Contratar Empleado',
-            menu = 'armory_boss_mainmenu',
+            menu = 'armory_boss_mainmenu_' .. jobName,
             onBack = function() end,
             position = 'top-right',
             options = options
         })
-        lib.showContext('armory_hireemployees_menu')
+        lib.showContext('armory_hireemployees_menu_' .. jobName)
     end)
 end)

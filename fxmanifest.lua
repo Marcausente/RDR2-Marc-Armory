@@ -24,6 +24,7 @@ dependencies {
     'ox_lib',
     'ox_target',
     'rsg-inventory',
+    'oxmysql',
 }
 
 lua54 'yes'

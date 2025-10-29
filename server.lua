@@ -4,6 +4,11 @@ local jobName = Config.JobName or 'vlarmory'
 local armoryState = {}
 local Accounts = {} -- Cuentas del negocio
 
+-- Función helper para obtener MySQL de manera segura
+local function GetMySQL()
+    return MySQL or exports.oxmysql
+end
+
 local function initArmoryState()
     armoryState = {}
     for i, t in pairs(Config.Armories or {}) do
@@ -59,15 +64,62 @@ AddEventHandler('onResourceStart', function(res)
     
     initArmoryState()
     
-    -- Cargar cuentas del negocio desde la base de datos
-    MySQL.ready(function()
-        local bossmenu = MySQL.query.await('SELECT job_name,amount FROM management_funds WHERE type = "boss" AND job_name = ?', { jobName })
-        if bossmenu and bossmenu[1] then
-            Accounts[jobName] = bossmenu[1].amount or 0
+    -- Cargar cuentas del negocio desde la base de datos para todos los jobs configurados
+    -- Esperar a que MySQL esté disponible
+    CreateThread(function()
+        local db = GetMySQL()
+        local attempts = 0
+        
+        -- Esperar a que MySQL o oxmysql esté disponible
+        while not db do
+            Wait(100)
+            db = GetMySQL()
+            attempts = attempts + 1
+            if attempts > 50 then -- Esperar máximo 5 segundos
+                print(('[%s] MySQL no disponible después de varios intentos. Usando valores por defecto.'):format(GetCurrentResourceName()))
+                -- Inicializar todas las cuentas a 0
+                for _, armory in pairs(Config.Armories or {}) do
+                    if armory.enabled and armory.jobName then
+                        Accounts[armory.jobName] = 0
+                    end
+                end
+                return
+            end
+        end
+        
+        -- Función para cargar datos de un job específico
+        local function loadAccount(armoryJobName)
+            local success, bossmenu = pcall(function()
+                return db.query.await('SELECT job_name,amount FROM management_funds WHERE type = ? AND job_name = ?', { 'boss', armoryJobName })
+            end)
+            
+            if success and bossmenu and bossmenu[1] then
+                Accounts[armoryJobName] = bossmenu[1].amount or 0
+            else
+                Accounts[armoryJobName] = 0
+                -- Crear entrada inicial si no existe
+                pcall(function()
+                    db.insert('INSERT INTO management_funds (job_name, amount, type) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE amount = amount', { armoryJobName, 0, 'boss' })
+                end)
+            end
+        end
+        
+        -- Función para cargar todas las cuentas
+        local function loadAllAccounts()
+            for _, armory in pairs(Config.Armories or {}) do
+                if armory.enabled and armory.jobName then
+                    loadAccount(armory.jobName)
+                end
+            end
+        end
+        
+        -- Verificar si MySQL tiene el método ready
+        if db and db.ready then
+            db.ready(loadAllAccounts)
         else
-            Accounts[jobName] = 0
-            -- Crear entrada inicial si no existe
-            MySQL.insert('INSERT INTO management_funds (job_name, amount, type) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE amount = amount', { jobName, 0, 'boss' })
+            -- Si no tiene MySQL.ready, esperar un poco y intentar directamente
+            Wait(500)
+            loadAllAccounts()
         end
     end)
     
@@ -420,7 +472,12 @@ local function RemoveMoney(account, amount)
         end
         
         -- Asegurar que existe el registro antes de actualizar
-        MySQL.insert('INSERT INTO management_funds (job_name, amount, type) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE amount = ?', { account, Accounts[account], 'boss', Accounts[account] })
+        local db = GetMySQL()
+        if db then
+            pcall(function()
+                db.insert('INSERT INTO management_funds (job_name, amount, type) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE amount = ?', { account, Accounts[account], 'boss', Accounts[account] })
+            end)
+        end
     end
     return isRemoved
 end
@@ -445,27 +502,37 @@ RSGCore.Functions.CreateCallback('marc_armory:server:GetEmployees', function(sou
     end
     
     local employees = {}
-    local players = MySQL.query.await("SELECT * FROM `players` WHERE `job` LIKE '%".. jobname .."%'", {})
-    if players[1] ~= nil then
+    local db = GetMySQL()
+    if not db then
+        cb({})
+        return
+    end
+    
+    -- Obtener todos los jugadores y filtrar por job usando JSON
+    local players = db.query.await("SELECT * FROM `players`", {})
+    if players and #players > 0 then
         for _, value in pairs(players) do
-            local isOnline = RSGCore.Functions.GetPlayerByCitizenId(value.citizenid)
-            
-            if isOnline then
-                employees[#employees+1] = {
-                    empSource = isOnline.PlayerData.citizenid,
-                    grade = isOnline.PlayerData.job.grade,
-                    isboss = isOnline.PlayerData.job.isboss,
-                    name = '🟢 ' .. isOnline.PlayerData.charinfo.firstname .. ' ' .. isOnline.PlayerData.charinfo.lastname
-                }
-            else
-                local jobData = json.decode(value.job)
-                local charInfo = json.decode(value.charinfo)
-                employees[#employees+1] = {
-                    empSource = value.citizenid,
-                    grade = jobData.grade,
-                    isboss = jobData.isboss,
-                    name = '❌ ' .. charInfo.firstname .. ' ' .. charInfo.lastname
-                }
+            local jobData = json.decode(value.job)
+            -- Verificar que el job.name coincida exactamente
+            if jobData and jobData.name == jobname then
+                local isOnline = RSGCore.Functions.GetPlayerByCitizenId(value.citizenid)
+                
+                if isOnline then
+                    employees[#employees+1] = {
+                        empSource = isOnline.PlayerData.citizenid,
+                        grade = isOnline.PlayerData.job.grade,
+                        isboss = isOnline.PlayerData.job.isboss,
+                        name = '🟢 ' .. isOnline.PlayerData.charinfo.firstname .. ' ' .. isOnline.PlayerData.charinfo.lastname
+                    }
+                else
+                    local charInfo = json.decode(value.charinfo)
+                    employees[#employees+1] = {
+                        empSource = value.citizenid,
+                        grade = jobData.grade,
+                        isboss = jobData.isboss,
+                        name = '❌ ' .. charInfo.firstname .. ' ' .. charInfo.lastname
+                    }
+                end
             end
         end
         table.sort(employees, function(a, b)
@@ -476,12 +543,15 @@ RSGCore.Functions.CreateCallback('marc_armory:server:GetEmployees', function(sou
 end)
 
 -- Sacar dinero del negocio
-RegisterNetEvent('marc_armory:server:withdrawMoney', function(amount)
+RegisterNetEvent('marc_armory:server:withdrawMoney', function(amount, jobName)
     local src = source
     local Player = RSGCore.Functions.GetPlayer(src)
     if not Player then return end
     
-    local jobName = Config.JobName or 'vlarmory'
+    if not jobName then
+        jobName = Config.JobName or 'vlarmory'
+    end
+    
     if not isArmoryBoss(src, jobName) then 
         TriggerClientEvent('ox_lib:notify', src, {
             title = 'Acceso Denegado',
@@ -501,7 +571,7 @@ RegisterNetEvent('marc_armory:server:withdrawMoney', function(amount)
             type = 'success',
             duration = 5000,
         })
-        TriggerClientEvent('marc_armory:client:OpenBossMenu', src)
+        TriggerClientEvent('marc_armory:client:OpenBossMenu', src, jobName)
     else
         TriggerClientEvent('ox_lib:notify', src, {
             title = 'Error',
@@ -513,12 +583,23 @@ RegisterNetEvent('marc_armory:server:withdrawMoney', function(amount)
 end)
 
 -- Contratar empleado
-RegisterNetEvent('marc_armory:server:HireEmployee', function(recruit)
+RegisterNetEvent('marc_armory:server:HireEmployee', function(data)
     local src = source
     local Player = RSGCore.Functions.GetPlayer(src)
     if not Player then return end
     
-    local jobName = Config.JobName or 'vlarmory'
+    local recruit = type(data) == 'table' and data.player or data
+    local jobName = type(data) == 'table' and data.jobName or nil
+    
+    if not jobName then
+        -- Intentar obtener del job del jugador que contrata
+        if Player.PlayerData.job then
+            jobName = Player.PlayerData.job.name
+        else
+            jobName = Config.JobName or 'vlarmory'
+        end
+    end
+    
     if not isArmoryBoss(src, jobName) then 
         TriggerClientEvent('ox_lib:notify', src, {
             title = 'Acceso Denegado',
@@ -557,12 +638,23 @@ RegisterNetEvent('marc_armory:server:HireEmployee', function(recruit)
 end)
 
 -- Despedir empleado
-RegisterNetEvent('marc_armory:server:FireEmployee', function(target)
+RegisterNetEvent('marc_armory:server:FireEmployee', function(data)
     local src = source
     local Player = RSGCore.Functions.GetPlayer(src)
     if not Player then return end
     
-    local jobName = Config.JobName or 'vlarmory'
+    local target = type(data) == 'table' and data.cid or data
+    local jobName = type(data) == 'table' and data.jobName or nil
+    
+    if not jobName then
+        -- Intentar obtener del job del jugador que despide
+        if Player.PlayerData.job then
+            jobName = Player.PlayerData.job.name
+        else
+            jobName = Config.JobName or 'vlarmory'
+        end
+    end
+    
     if not isArmoryBoss(src, jobName) then 
         TriggerClientEvent('ox_lib:notify', src, {
             title = 'Acceso Denegado',
@@ -612,8 +704,18 @@ RegisterNetEvent('marc_armory:server:FireEmployee', function(target)
         end
     else
         -- Jugador offline, actualizar en base de datos
-        local player = MySQL.query.await('SELECT * FROM players WHERE citizenid = ? LIMIT 1', { target })
-        if player[1] ~= nil then
+        local db = GetMySQL()
+        if not db then
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Error',
+                description = 'Sistema de base de datos no disponible',
+                type = 'error',
+                duration = 5000,
+            })
+            return
+        end
+        local player = db.query.await('SELECT * FROM players WHERE citizenid = ? LIMIT 1', { target })
+        if player and player[1] ~= nil then
             local job = {}
             job.name = 'unemployed'
             job.label = 'Unemployed'
@@ -623,7 +725,7 @@ RegisterNetEvent('marc_armory:server:FireEmployee', function(target)
             job.grade = {}
             job.grade.name = nil
             job.grade.level = 0
-            MySQL.update('UPDATE players SET job = ? WHERE citizenid = ?', { json.encode(job), target })
+            db.update('UPDATE players SET job = ? WHERE citizenid = ?', { json.encode(job), target })
             TriggerClientEvent('ox_lib:notify', src, {
                 title = 'Despido Exitoso',
                 description = 'Empleado despedido (offline)',
@@ -647,7 +749,7 @@ RegisterNetEvent('marc_armory:server:GradeUpdate', function(data)
     local Player = RSGCore.Functions.GetPlayer(src)
     if not Player then return end
     
-    local jobName = Config.JobName or 'vlarmory'
+    local jobName = (data and data.jobName) or Config.JobName or 'vlarmory'
     if not isArmoryBoss(src, jobName) then 
         TriggerClientEvent('ox_lib:notify', src, {
             title = 'Acceso Denegado',
@@ -695,12 +797,22 @@ RegisterNetEvent('marc_armory:server:GradeUpdate', function(data)
         end
     else
         -- Jugador offline
-        local player = MySQL.query.await('SELECT * FROM players WHERE citizenid = ? LIMIT 1', { data.cid })
-        if player[1] ~= nil then
+        local db = GetMySQL()
+        if not db then
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Error',
+                description = 'Sistema de base de datos no disponible',
+                type = 'error',
+                duration = 5000,
+            })
+            return
+        end
+        local player = db.query.await('SELECT * FROM players WHERE citizenid = ? LIMIT 1', { data.cid })
+        if player and player[1] ~= nil then
             local jobData = json.decode(player[1].job)
             jobData.grade = RSGCore.Shared.Jobs[jobName].grades[tostring(data.grade)]
             jobData.grade.level = data.grade
-            MySQL.update('UPDATE players SET job = ? WHERE citizenid = ?', { json.encode(jobData), data.cid })
+            db.update('UPDATE players SET job = ? WHERE citizenid = ?', { json.encode(jobData), data.cid })
             TriggerClientEvent('ox_lib:notify', src, {
                 title = 'Cambio de Rango',
                 description = 'Rango actualizado (jugador offline)',
