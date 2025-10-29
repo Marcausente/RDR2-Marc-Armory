@@ -562,3 +562,259 @@ RegisterNetEvent('marc_armory:client:cleanweapon', function()
     -- Desbloquear inventario
     LocalPlayer.state:set("inv_busy", false, true)
 end)
+
+------------------------------------------
+-- BOSSMENU - Sistema de gestión de armería
+------------------------------------------
+
+-- Verificar si es encargado (rango 2)
+local function isArmoryBoss()
+    local data = RSGCore.Functions.GetPlayerData()
+    if not data or not data.job then return false end
+    
+    local jobName = Config.JobName or 'vlarmory'
+    return data.job.name == jobName and data.job.grade.level == 2 and data.job.isboss
+end
+
+-- Formatear números con comas
+local function comma_value(amount)
+    local formatted = tostring(amount)
+    while true do
+        formatted, k = string.gsub(formatted, "^(-?%d+)(%d%d%d)", '%1,%2')
+        if (k == 0) then
+            break
+        end
+    end
+    return formatted
+end
+
+-- Crear zona de interacción para el bossmenu
+CreateThread(function()
+    Wait(500)
+    local bossCoords = vector3(-280.24, 779.75, 119.87)
+    
+    exports.ox_target:addSphereZone({
+        coords = vec3(bossCoords.x, bossCoords.y, bossCoords.z),
+        radius = 2.0,
+        debug = false,
+        options = {
+            {
+                name = 'marc_armory:bossmenu',
+                icon = 'fa-solid fa-briefcase',
+                label = 'Abrir Menú de Encargado',
+                distance = 2.5,
+                onSelect = function()
+                    if isArmoryBoss() then
+                        TriggerEvent('marc_armory:client:OpenBossMenu')
+                    else
+                        if lib and lib.notify then
+                            lib.notify({
+                                title = 'Acceso Denegado',
+                                description = 'Solo los encargados pueden acceder a este menú',
+                                type = 'error',
+                                duration = 3000,
+                            })
+                        end
+                    end
+                end,
+                canInteract = function()
+                    return isArmoryBoss()
+                end,
+            },
+        },
+    })
+end)
+
+-- Menú principal del bossmenu
+RegisterNetEvent('marc_armory:client:OpenBossMenu', function()
+    if not isArmoryBoss() then
+        if lib and lib.notify then
+            lib.notify({
+                title = 'Acceso Denegado',
+                description = 'Solo los encargados pueden acceder a este menú',
+                type = 'error',
+                duration = 3000,
+            })
+        end
+        return
+    end
+    
+    local jobName = Config.JobName or 'vlarmory'
+    
+    RSGCore.Functions.TriggerCallback('marc_armory:server:GetAccount', function(businessMoney)
+        lib.registerContext({
+            id = 'armory_boss_mainmenu',
+            title = 'Menú de Encargado - Armería',
+            options = {
+                {
+                    title = '💰 Dinero del Negocio',
+                    description = 'Dinero disponible: $' .. comma_value(businessMoney),
+                    icon = 'fa-solid fa-sack-dollar',
+                    disabled = true,
+                },
+                {
+                    title = '💵 Sacar Dinero',
+                    description = 'Retirar dinero de la caja del negocio',
+                    icon = 'fa-solid fa-money-bill-transfer',
+                    event = 'marc_armory:client:WithdrawMoney',
+                    args = businessMoney,
+                    arrow = true,
+                },
+                {
+                    title = '👥 Lista de Empleados',
+                    description = 'Ver y gestionar empleados',
+                    icon = 'fa-solid fa-list',
+                    event = 'marc_armory:client:EmployeeList',
+                    arrow = true,
+                },
+                {
+                    title = '➕ Contratar Empleado',
+                    description = 'Contratar un jugador cercano',
+                    icon = 'fa-solid fa-user-plus',
+                    event = 'marc_armory:client:HireMenu',
+                    arrow = true,
+                },
+            }
+        })
+        lib.showContext('armory_boss_mainmenu')
+    end, jobName)
+end)
+
+-- Sacar dinero
+RegisterNetEvent('marc_armory:client:WithdrawMoney', function(money)
+    local input = lib.inputDialog('Sacar Dinero - Disponible: $' .. comma_value(money), {
+        {
+            label = 'Cantidad',
+            type = 'number',
+            required = true,
+            icon = 'fa-solid fa-dollar-sign',
+            min = 1,
+            max = money
+        },
+    })
+    
+    if not input then return end
+    
+    local amount = tonumber(input[1])
+    if amount and amount > 0 and amount <= money then
+        TriggerServerEvent('marc_armory:server:withdrawMoney', amount)
+    else
+        if lib and lib.notify then
+            lib.notify({
+                title = 'Error',
+                description = 'Cantidad inválida',
+                type = 'error',
+                duration = 3000,
+            })
+        end
+    end
+end)
+
+-- Lista de empleados
+RegisterNetEvent('marc_armory:client:EmployeeList', function()
+    local jobName = Config.JobName or 'vlarmory'
+    
+    RSGCore.Functions.TriggerCallback('marc_armory:server:GetEmployees', function(result)
+        local options = {}
+        for _, v in pairs(result) do
+            options[#options + 1] = {
+                title = v.name,
+                description = v.grade.name .. ' (Rango: ' .. v.grade.level .. ')',
+                icon = 'fa-solid fa-circle-user',
+                event = 'marc_armory:client:ManageEmployee',
+                args = { player = v, work = { name = jobName } },
+                arrow = true,
+            }
+        end
+        
+        if #options == 0 then
+            options[#options + 1] = {
+                title = 'Sin empleados',
+                description = 'No hay empleados registrados',
+                disabled = true,
+            }
+        end
+        
+        lib.registerContext({
+            id = 'armory_employeelist_menu',
+            title = 'Lista de Empleados',
+            menu = 'armory_boss_mainmenu',
+            onBack = function() end,
+            position = 'top-right',
+            options = options
+        })
+        lib.showContext('armory_employeelist_menu')
+    end, jobName)
+end)
+
+-- Gestionar empleado
+RegisterNetEvent('marc_armory:client:ManageEmployee', function(data)
+    local jobName = Config.JobName or 'vlarmory'
+    local jobGrades = RSGCore.Shared.Jobs[jobName].grades
+    local options = {}
+    
+    for k, v in pairs(jobGrades) do
+        options[#options + 1] = {
+            title = 'Cambiar a ' .. v.name,
+            description = 'Rango: ' .. k,
+            icon = 'fa-solid fa-file-pen',
+            serverEvent = 'marc_armory:server:GradeUpdate',
+            args = { cid = data.player.empSource, grade = tonumber(k), gradename = v.name }
+        }
+    end
+    
+    options[#options + 1] = {
+        title = 'Despedir Empleado',
+        icon = 'fa-solid fa-user-large-slash',
+        serverEvent = 'marc_armory:server:FireEmployee',
+        args = data.player.empSource,
+        iconColor = 'red'
+    }
+    
+    lib.registerContext({
+        id = 'armory_manageemployee_menu',
+        title = 'Gestionar Empleado',
+        menu = 'armory_employeelist_menu',
+        onBack = function() end,
+        position = 'top-right',
+        options = options
+    })
+    lib.showContext('armory_manageemployee_menu')
+end)
+
+-- Menú de contratación
+RegisterNetEvent('marc_armory:client:HireMenu', function()
+    RSGCore.Functions.TriggerCallback('marc_armory:getplayers', function(players)
+        local options = {}
+        for _, v in pairs(players) do
+            if v and v.sourceplayer ~= GetPlayerServerId(PlayerId()) then
+                options[#options + 1] = {
+                    title = v.name,
+                    description = 'ID: ' .. v.sourceplayer .. ' - CitizenID: ' .. v.citizenid,
+                    icon = 'fa-solid fa-user-check',
+                    serverEvent = 'marc_armory:server:HireEmployee',
+                    args = v.sourceplayer,
+                    arrow = true
+                }
+            end
+        end
+        
+        if #options == 0 then
+            options[#options + 1] = {
+                title = 'Sin jugadores cercanos',
+                description = 'No hay jugadores cerca para contratar (máx. 10 metros)',
+                disabled = true,
+            }
+        end
+        
+        lib.registerContext({
+            id = 'armory_hireemployees_menu',
+            title = 'Contratar Empleado',
+            menu = 'armory_boss_mainmenu',
+            onBack = function() end,
+            position = 'top-right',
+            options = options
+        })
+        lib.showContext('armory_hireemployees_menu')
+    end)
+end)

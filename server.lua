@@ -2,6 +2,7 @@ local RSGCore = exports['rsg-core']:GetCoreObject()
 
 local jobName = Config.JobName or 'vlarmory'
 local armoryState = {}
+local Accounts = {} -- Cuentas del negocio
 
 local function initArmoryState()
     armoryState = {}
@@ -57,6 +58,19 @@ AddEventHandler('onResourceStart', function(res)
     end
     
     initArmoryState()
+    
+    -- Cargar cuentas del negocio desde la base de datos
+    MySQL.ready(function()
+        local bossmenu = MySQL.query.await('SELECT job_name,amount FROM management_funds WHERE type = "boss" AND job_name = ?', { jobName })
+        if bossmenu and bossmenu[1] then
+            Accounts[jobName] = bossmenu[1].amount or 0
+        else
+            Accounts[jobName] = 0
+            -- Crear entrada inicial si no existe
+            MySQL.insert('INSERT INTO management_funds (job_name, amount, type) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE amount = amount', { jobName, 0, 'boss' })
+        end
+    end)
+    
     print(('[%s] Recurso iniciado correctamente'):format(GetCurrentResourceName()))
 end)
 
@@ -370,4 +384,367 @@ RegisterNetEvent('marc_armory:server:cleanFromInventory', function(weaponHash)
             duration = 3000,
         })
     end
+end)
+
+------------------------------------------
+-- BOSSMENU - Sistema de gestión de armería
+------------------------------------------
+
+-- Verificar si el jugador es encargado (rango 2) de la armería
+local function isArmoryBoss(src, jobName)
+    local Player = RSGCore.Functions.GetPlayer(src)
+    if not Player then return false end
+    
+    if Player.PlayerData.job and Player.PlayerData.job.name == jobName then
+        -- Verificar que sea rango 2 (encargado) y tenga isboss
+        return Player.PlayerData.job.grade.level == 2 and Player.PlayerData.job.isboss
+    end
+    return false
+end
+
+-- Funciones de gestión de dinero
+local function GetAccount(account)
+    return Accounts[account] or 0
+end
+
+local function RemoveMoney(account, amount)
+    local isRemoved = false
+    if amount > 0 then
+        if not Accounts[account] then
+            Accounts[account] = 0
+        end
+        
+        if Accounts[account] >= amount then
+            Accounts[account] = Accounts[account] - amount
+            isRemoved = true
+        end
+        
+        -- Asegurar que existe el registro antes de actualizar
+        MySQL.insert('INSERT INTO management_funds (job_name, amount, type) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE amount = ?', { account, Accounts[account], 'boss', Accounts[account] })
+    end
+    return isRemoved
+end
+
+-- Obtener cuenta del negocio
+RSGCore.Functions.CreateCallback('marc_armory:server:GetAccount', function(source, cb, jobname)
+    if not isArmoryBoss(source, jobname) then 
+        cb(0)
+        return 
+    end
+    
+    local account = GetAccount(jobname)
+    cb(account)
+end)
+
+-- Obtener lista de empleados
+RSGCore.Functions.CreateCallback('marc_armory:server:GetEmployees', function(source, cb, jobname)
+    local src = source
+    if not isArmoryBoss(src, jobname) then 
+        cb({})
+        return 
+    end
+    
+    local employees = {}
+    local players = MySQL.query.await("SELECT * FROM `players` WHERE `job` LIKE '%".. jobname .."%'", {})
+    if players[1] ~= nil then
+        for _, value in pairs(players) do
+            local isOnline = RSGCore.Functions.GetPlayerByCitizenId(value.citizenid)
+            
+            if isOnline then
+                employees[#employees+1] = {
+                    empSource = isOnline.PlayerData.citizenid,
+                    grade = isOnline.PlayerData.job.grade,
+                    isboss = isOnline.PlayerData.job.isboss,
+                    name = '🟢 ' .. isOnline.PlayerData.charinfo.firstname .. ' ' .. isOnline.PlayerData.charinfo.lastname
+                }
+            else
+                local jobData = json.decode(value.job)
+                local charInfo = json.decode(value.charinfo)
+                employees[#employees+1] = {
+                    empSource = value.citizenid,
+                    grade = jobData.grade,
+                    isboss = jobData.isboss,
+                    name = '❌ ' .. charInfo.firstname .. ' ' .. charInfo.lastname
+                }
+            end
+        end
+        table.sort(employees, function(a, b)
+            return a.grade.level > b.grade.level
+        end)
+    end
+    cb(employees)
+end)
+
+-- Sacar dinero del negocio
+RegisterNetEvent('marc_armory:server:withdrawMoney', function(amount)
+    local src = source
+    local Player = RSGCore.Functions.GetPlayer(src)
+    if not Player then return end
+    
+    local jobName = Config.JobName or 'vlarmory'
+    if not isArmoryBoss(src, jobName) then 
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Acceso Denegado',
+            description = 'No tienes permiso para realizar esta acción',
+            type = 'error',
+            duration = 5000,
+        })
+        return 
+    end
+    
+    -- Usar la función local
+    if RemoveMoney(jobName, amount) then
+        Player.Functions.AddMoney('cash', amount, 'armory-withdraw')
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Retiro Exitoso',
+            description = 'Has retirado $' .. amount .. ' de la caja',
+            type = 'success',
+            duration = 5000,
+        })
+        TriggerClientEvent('marc_armory:client:OpenBossMenu', src)
+    else
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Error',
+            description = 'No hay suficiente dinero en la caja',
+            type = 'error',
+            duration = 5000,
+        })
+    end
+end)
+
+-- Contratar empleado
+RegisterNetEvent('marc_armory:server:HireEmployee', function(recruit)
+    local src = source
+    local Player = RSGCore.Functions.GetPlayer(src)
+    if not Player then return end
+    
+    local jobName = Config.JobName or 'vlarmory'
+    if not isArmoryBoss(src, jobName) then 
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Acceso Denegado',
+            description = 'No tienes permiso para realizar esta acción',
+            type = 'error',
+            duration = 5000,
+        })
+        return 
+    end
+    
+    local Target = RSGCore.Functions.GetPlayer(recruit)
+    if not Target then
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Error',
+            description = 'Jugador no encontrado',
+            type = 'error',
+            duration = 5000,
+        })
+        return
+    end
+    
+    if Target.Functions.SetJob(jobName, 0) then
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Contratación Exitosa',
+            description = 'Has contratado a ' .. Target.PlayerData.charinfo.firstname .. ' ' .. Target.PlayerData.charinfo.lastname,
+            type = 'success',
+            duration = 5000,
+        })
+        TriggerClientEvent('ox_lib:notify', recruit, {
+            title = 'Has sido contratado',
+            description = 'Has sido contratado en ' .. jobName,
+            type = 'success',
+            duration = 5000,
+        })
+    end
+end)
+
+-- Despedir empleado
+RegisterNetEvent('marc_armory:server:FireEmployee', function(target)
+    local src = source
+    local Player = RSGCore.Functions.GetPlayer(src)
+    if not Player then return end
+    
+    local jobName = Config.JobName or 'vlarmory'
+    if not isArmoryBoss(src, jobName) then 
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Acceso Denegado',
+            description = 'No tienes permiso para realizar esta acción',
+            type = 'error',
+            duration = 5000,
+        })
+        return 
+    end
+    
+    local Employee = RSGCore.Functions.GetPlayerByCitizenId(target)
+    
+    if Employee then
+        if target == Player.PlayerData.citizenid then
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Error',
+                description = 'No puedes despedirte a ti mismo',
+                type = 'error',
+                duration = 5000,
+            })
+            return
+        end
+        
+        if Employee.PlayerData.job.grade.level >= Player.PlayerData.job.grade.level then
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Error',
+                description = 'No puedes despedir a alguien de tu mismo rango o superior',
+                type = 'error',
+                duration = 5000,
+            })
+            return
+        end
+        
+        if Employee.Functions.SetJob('unemployed', 0) then
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Despido Exitoso',
+                description = 'Has despedido a ' .. Employee.PlayerData.charinfo.firstname .. ' ' .. Employee.PlayerData.charinfo.lastname,
+                type = 'success',
+                duration = 5000,
+            })
+            TriggerClientEvent('ox_lib:notify', Employee.PlayerData.source, {
+                title = 'Has sido despedido',
+                description = 'Has sido despedido de ' .. jobName,
+                type = 'error',
+                duration = 5000,
+            })
+        end
+    else
+        -- Jugador offline, actualizar en base de datos
+        local player = MySQL.query.await('SELECT * FROM players WHERE citizenid = ? LIMIT 1', { target })
+        if player[1] ~= nil then
+            local job = {}
+            job.name = 'unemployed'
+            job.label = 'Unemployed'
+            job.payment = RSGCore.Shared.Jobs['unemployed'].grades['0'].payment or 0
+            job.onduty = true
+            job.isboss = false
+            job.grade = {}
+            job.grade.name = nil
+            job.grade.level = 0
+            MySQL.update('UPDATE players SET job = ? WHERE citizenid = ?', { json.encode(job), target })
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Despido Exitoso',
+                description = 'Empleado despedido (offline)',
+                type = 'success',
+                duration = 5000,
+            })
+        else
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Error',
+                description = 'Jugador no encontrado',
+                type = 'error',
+                duration = 5000,
+            })
+        end
+    end
+end)
+
+-- Cambiar rango de empleado
+RegisterNetEvent('marc_armory:server:GradeUpdate', function(data)
+    local src = source
+    local Player = RSGCore.Functions.GetPlayer(src)
+    if not Player then return end
+    
+    local jobName = Config.JobName or 'vlarmory'
+    if not isArmoryBoss(src, jobName) then 
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Acceso Denegado',
+            description = 'No tienes permiso para realizar esta acción',
+            type = 'error',
+            duration = 5000,
+        })
+        return 
+    end
+    
+    if data.grade > Player.PlayerData.job.grade.level then
+        TriggerClientEvent('ox_lib:notify', src, {
+            title = 'Error',
+            description = 'No puedes ascender a alguien a un rango superior al tuyo',
+            type = 'error',
+            duration = 5000,
+        })
+        return
+    end
+    
+    local Employee = RSGCore.Functions.GetPlayerByCitizenId(data.cid)
+    
+    if Employee then
+        if Employee.Functions.SetJob(jobName, data.grade) then
+            local gradeName = RSGCore.Shared.Jobs[jobName].grades[tostring(data.grade)].name
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Cambio de Rango',
+                description = 'Has cambiado el rango a ' .. gradeName,
+                type = 'success',
+                duration = 5000,
+            })
+            TriggerClientEvent('ox_lib:notify', Employee.PlayerData.source, {
+                title = 'Rango Actualizado',
+                description = 'Tu rango ha sido cambiado a ' .. gradeName,
+                type = 'success',
+                duration = 5000,
+            })
+        else
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Error',
+                description = 'No se pudo actualizar el rango',
+                type = 'error',
+                duration = 5000,
+            })
+        end
+    else
+        -- Jugador offline
+        local player = MySQL.query.await('SELECT * FROM players WHERE citizenid = ? LIMIT 1', { data.cid })
+        if player[1] ~= nil then
+            local jobData = json.decode(player[1].job)
+            jobData.grade = RSGCore.Shared.Jobs[jobName].grades[tostring(data.grade)]
+            jobData.grade.level = data.grade
+            MySQL.update('UPDATE players SET job = ? WHERE citizenid = ?', { json.encode(jobData), data.cid })
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Cambio de Rango',
+                description = 'Rango actualizado (jugador offline)',
+                type = 'success',
+                duration = 5000,
+            })
+        else
+            TriggerClientEvent('ox_lib:notify', src, {
+                title = 'Error',
+                description = 'Jugador no encontrado',
+                type = 'error',
+                duration = 5000,
+            })
+        end
+    end
+end)
+
+-- Obtener jugadores cercanos para contratar
+RSGCore.Functions.CreateCallback('marc_armory:getplayers', function(source, cb)
+    local src = source
+    local players = {}
+    local PlayerPed = GetPlayerPed(src)
+    local pCoords = GetEntityCoords(PlayerPed)
+    
+    for _, v in pairs(RSGCore.Functions.GetPlayers()) do
+        local targetped = GetPlayerPed(v)
+        local tCoords = GetEntityCoords(targetped)
+        local dist = #(pCoords - tCoords)
+        
+        if PlayerPed ~= targetped and dist < 10 then
+            local ped = RSGCore.Functions.GetPlayer(v)
+            players[#players+1] = {
+                id = v,
+                coords = GetEntityCoords(targetped),
+                name = ped.PlayerData.charinfo.firstname .. ' ' .. ped.PlayerData.charinfo.lastname,
+                citizenid = ped.PlayerData.citizenid,
+                sources = GetPlayerPed(ped.PlayerData.source),
+                sourceplayer = ped.PlayerData.source
+            }
+        end
+    end
+    
+    table.sort(players, function(a, b)
+        return a.name < b.name
+    end)
+    cb(players)
 end)
